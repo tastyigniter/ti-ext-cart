@@ -6,6 +6,7 @@ namespace Igniter\Cart\Models;
 
 use Carbon\Carbon;
 use Igniter\Cart\Contracts\Buyable;
+use Igniter\Cart\Models\Concerns\ConsumesIngredients;
 use Igniter\Cart\Models\Concerns\Stockable;
 use Igniter\Flame\Database\Attach\HasMedia;
 use Igniter\Flame\Database\Attach\Media;
@@ -53,11 +54,14 @@ use Override;
  */
 class Menu extends Model implements Buyable
 {
+    use ConsumesIngredients;
     use HasFactory;
     use HasMedia;
     use Locationable;
     use Purgeable;
-    use Stockable;
+    use Stockable {
+        outOfStock as stockableOutOfStock;
+    }
     use Switchable;
 
     public const string LOCATIONABLE_RELATION = 'locations';
@@ -99,7 +103,8 @@ class Menu extends Model implements Buyable
         ],
         'morphToMany' => [
             'allergens' => [Ingredient::class, 'name' => 'ingredientable', 'conditions' => 'is_allergen = 1'],
-            'ingredients' => [Ingredient::class, 'name' => 'ingredientable'],
+            // 'pivotKey' adds the pivot column, 'pivot' is passed to morphToMany as the foreign pivot key
+            'ingredients' => [Ingredient::class, 'name' => 'ingredientable', 'pivotKey' => 'quantity'],
             'locations' => [Location::class, 'name' => 'locationable'],
         ],
     ];
@@ -183,11 +188,12 @@ class Menu extends Model implements Buyable
     /**
      * Create new or update existing menu ingredients
      *
-     * @param array $ingredientIds if empty all existing records will be deleted
+     * @param array $ingredients ingredient ids or ['ingredient_id' => int, 'quantity' => int] rows,
+     *                           if empty all existing records will be deleted
      */
-    public function addMenuIngredients(array $ingredientIds = []): void
+    public function addMenuIngredients(array $ingredients = []): void
     {
-        $this->ingredients()->sync($ingredientIds);
+        $this->syncIngredientUsage($ingredients);
     }
 
     /**
@@ -275,6 +281,15 @@ class Menu extends Model implements Buyable
     public function getMorphClass(): string
     {
         return 'menus';
+    }
+
+    /**
+     * Out of stock when the menu's own tracked stock runs out
+     * or any tracked ingredient it uses runs out.
+     */
+    public function outOfStock($location = null): bool
+    {
+        return $this->stockableOutOfStock($location) || $this->ingredientsOutOfStock($location);
     }
 
     public function isSpecial()

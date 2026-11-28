@@ -155,10 +155,6 @@ class MenuOption extends Model
 
         $idsToKeep = [];
         foreach ($optionValues as $value) {
-            if (!array_key_exists('ingredients', $value)) {
-                $value['ingredients'] = [];
-            }
-
             $optionValue = $this->option_values()->firstOrNew([
                 'option_value_id' => array_get($value, 'option_value_id'),
                 'option_id' => $optionId,

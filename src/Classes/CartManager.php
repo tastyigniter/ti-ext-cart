@@ -149,6 +149,8 @@ class CartManager
 
         $options = $this->prepareCartMenuItemOptions($menuItem->menu_options, $menuOptions);
 
+        $this->validateIngredientStock($menuItem, $quantity, $options, $cartItem?->rowId);
+
         if (is_null($cartItem)) {
             return $this->cart->add($menuItem, $quantity, $options, $comment);
         }
@@ -416,6 +418,8 @@ class CartManager
                 implode(', ', $unavailableItems),
             ));
         }
+
+        $this->validateIngredientDemand(IngredientDemand::fromCartItems($this->cart->content()));
     }
 
     public function validateLocation(): void
@@ -517,6 +521,33 @@ class CartManager
                 lang('igniter.cart::default.alert_low_on_stock'),
                 $menuItem->menu_name,
                 $menuItem->stocks->where('location_id', $this->location->getId())->value('quantity'),
+            ));
+        }
+    }
+
+    public function validateIngredientStock(Menu $menuItem, $quantity, array $options = [], ?string $replacingRowId = null): void
+    {
+        $cartItems = $this->cart->content()->reject(
+            fn(CartItem $cartItem): bool => !is_null($replacingRowId) && $cartItem->rowId === $replacingRowId,
+        );
+
+        $demand = IngredientDemand::fromCartItems($cartItems)
+            ->addCartLine($menuItem, (int)$quantity, $options);
+
+        $this->validateIngredientDemand($demand);
+    }
+
+    public function validateIngredientDemand(IngredientDemand $demand): void
+    {
+        if ($demand->isEmpty()) {
+            return;
+        }
+
+        if ($shortage = $demand->shortages($this->location->getId())[0] ?? null) {
+            throw new ApplicationException(sprintf(
+                lang('igniter.cart::default.alert_ingredient_low_on_stock'),
+                $shortage['name'],
+                trim($shortage['available'].' '.$shortage['unit']),
             ));
         }
     }

@@ -17,6 +17,8 @@ class IngredientRequest extends FormRequest
             'description' => lang('igniter::admin.label_description'),
             'status' => lang('igniter::admin.label_status'),
             'is_allergen' => lang('igniter.cart::default.ingredients.label_allergen'),
+            'unit' => lang('igniter.cart::default.ingredients.label_unit'),
+            'locations.*' => lang('igniter::admin.column_location'),
         ];
     }
 
@@ -27,6 +29,9 @@ class IngredientRequest extends FormRequest
             'description' => ['string', 'min:2'],
             'status' => ['boolean'],
             'is_allergen' => ['boolean'],
+            'unit' => ['nullable', 'string', 'max:32'],
+            'locations' => ['nullable', 'array'],
+            'locations.*' => ['integer'],
         ];
     }
 }

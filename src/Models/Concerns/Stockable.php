@@ -42,6 +42,11 @@ trait Stockable
         return $this->menu_name;
     }
 
+    public function getStockableUnit(): ?string
+    {
+        return null;
+    }
+
     public function getTrackableStocks($location = null)
     {
         return $this->getAvailableStocks($location)->where('is_tracked', true);

@@ -25,11 +25,8 @@ $config['form'] = [
         ],
         'ingredients' => [
             'label' => 'lang:igniter.cart::default.menus.label_ingredients',
-            'type' => 'relation',
+            'type' => 'recipeeditor',
             'span' => 'right',
-            'attributes' => [
-                'data-number-displayed' => 1,
-            ],
         ],
         'priority' => [
             'label' => 'lang:igniter.cart::default.menu_options.label_priority',

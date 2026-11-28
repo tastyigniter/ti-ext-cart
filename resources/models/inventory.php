@@ -5,7 +5,18 @@ $config['list']['filter'] = [
         'prompt' => 'lang:igniter.cart::default.stocks.text_filter_search',
         'mode' => 'all',
     ],
-    'scopes' => [],
+    'scopes' => [
+        'stockable_type' => [
+            'label' => 'lang:igniter.cart::default.stocks.text_filter_stockable_type',
+            'type' => 'select',
+            'conditions' => 'stockable_type = :filtered',
+            'options' => [
+                'menus' => 'lang:igniter.cart::default.stocks.text_stockable_type_menu',
+                'menu_option_values' => 'lang:igniter.cart::default.stocks.text_stockable_type_menu_option_value',
+                'ingredients' => 'lang:igniter.cart::default.stocks.text_stockable_type_ingredient',
+            ],
+        ],
+    ],
 ];
 
 $config['list']['toolbar'] = [];

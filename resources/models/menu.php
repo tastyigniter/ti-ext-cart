@@ -199,9 +199,10 @@ $config['form']['tabs'] = [
             'type' => 'relation',
             'span' => 'left',
         ],
-        'ingredients' => [
-            'label' => 'lang:igniter.cart::default.menus.label_ingredients',
-            'type' => 'relation',
+        'menu_status' => [
+            'label' => 'lang:igniter::admin.label_status',
+            'type' => 'switch',
+            'default' => 1,
             'span' => 'right',
         ],
         'mealtimes' => [
@@ -241,20 +242,6 @@ $config['form']['tabs'] = [
             'comment' => 'lang:igniter.cart::default.menus.help_order_restriction',
             'options' => [Location::class, 'getOrderTypeOptions'],
         ],
-        'menu_status' => [
-            'label' => 'lang:igniter::admin.label_status',
-            'type' => 'switch',
-            'default' => 1,
-            'span' => 'right',
-        ],
-        'menu_description' => [
-            'label' => 'lang:igniter::admin.label_description',
-            'type' => 'textarea',
-            'span' => 'left',
-            'attributes' => [
-                'rows' => 5,
-            ],
-        ],
         'thumb' => [
             'label' => 'lang:igniter.cart::default.menus.label_image',
             'type' => 'mediafinder',
@@ -262,6 +249,22 @@ $config['form']['tabs'] = [
             'span' => 'right',
             'context' => ['edit', 'preview'],
             'useAttachment' => true,
+        ],
+        'menu_description' => [
+            'label' => 'lang:igniter::admin.label_description',
+            'type' => 'textarea',
+            'attributes' => [
+                'rows' => 5,
+            ],
+        ],
+        'ingredient_usage' => [
+            'label' => 'lang:igniter.cart::default.menus.label_ingredients',
+            'type' => 'repeater',
+            'sortable' => false,
+            'showAddButton' => true,
+            'comment' => 'lang:igniter.cart::default.menus.help_ingredient_usage',
+            'valueFrom' => 'ingredients',
+            'form' => 'ingredientusage',
         ],
 
         '_options' => [

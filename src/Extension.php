@@ -18,6 +18,7 @@ use Igniter\Cart\Classes\CartManager;
 use Igniter\Cart\Classes\CheckoutForm;
 use Igniter\Cart\Classes\OrderManager;
 use Igniter\Cart\Events\BroadcastOrderPlacedEvent;
+use Igniter\Cart\FormWidgets\RecipeEditor;
 use Igniter\Cart\FormWidgets\StockEditor;
 use Igniter\Cart\Http\Middleware\CartMiddleware;
 use Igniter\Cart\Http\Middleware\InjectStatusWorkflow;
@@ -317,6 +318,10 @@ class Extension extends BaseExtension
             StockEditor::class => [
                 'label' => 'Stock Editor',
                 'code' => 'stockeditor',
+            ],
+            RecipeEditor::class => [
+                'label' => 'Recipe Editor',
+                'code' => 'recipeeditor',
             ],
         ];
     }
