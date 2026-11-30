@@ -8,6 +8,7 @@ use Igniter\Cart\CartItemOption;
 use Igniter\Cart\CartItemOptions;
 use Igniter\Cart\CartItemOptionValue;
 use Igniter\Cart\CartItemOptionValues;
+use Igniter\Cart\Models\Ingredient;
 use Igniter\Cart\Models\Menu;
 use Igniter\Cart\Models\MenuItemOption;
 use Igniter\Cart\Models\MenuItemOptionValue;
@@ -16,6 +17,7 @@ use Igniter\Cart\Models\Order;
 use Igniter\Cart\Models\OrderMenu;
 use Igniter\Cart\Models\OrderMenuOptionValue;
 use Igniter\Cart\Models\Stock;
+use Igniter\Local\Models\Location;
 use Illuminate\Support\Facades\DB;
 
 it('subtracts stock correctly', function(): void {
@@ -305,4 +307,50 @@ it('stores unit price for partially free order menu options', function(): void {
 
     expect($storedOption->order_option_price)->toBe(10.0)
         ->and($storedOption->free_qty)->toBe(1);
+});
+
+it('subtracts ingredient stock used by order items and options', function(): void {
+    $order = Order::factory()->create();
+    $otherLocation = Location::factory()->create();
+
+    $bread = Ingredient::factory()->create(['name' => 'Bread']);
+    $cheese = Ingredient::factory()->create(['name' => 'Cheese']);
+    $tomato = Ingredient::factory()->create(['name' => 'Tomato']);
+    $tomato->locations()->attach($otherLocation);
+
+    $breadStock = Stock::factory()->for($order->location)->for($bread, 'stockable')
+        ->create(['quantity' => 10, 'low_stock_alert' => false]);
+    $cheeseStock = Stock::factory()->for($order->location)->for($cheese, 'stockable')
+        ->create(['quantity' => 10, 'low_stock_alert' => false]);
+
+    $menu = Menu::factory()->create();
+    $menu->syncIngredientUsage([
+        ['ingredient_id' => $bread->getKey(), 'quantity' => 2],
+        ['ingredient_id' => $tomato->getKey(), 'quantity' => 1],
+    ]);
+
+    $menuOptionValue = MenuOptionValue::factory()->create();
+    $menuOptionValue->syncIngredientUsage([['ingredient_id' => $cheese->getKey(), 'quantity' => 1]]);
+    $menuItemOptionValue = MenuItemOptionValue::factory()->create([
+        'option_value_id' => $menuOptionValue->getKey(),
+    ]);
+
+    $orderMenu = OrderMenu::create([
+        'order_id' => $order->getKey(),
+        'menu_id' => $menu->getKey(),
+        'quantity' => 2,
+    ]);
+    $orderMenu->menu_options()->create([
+        'order_id' => $order->getKey(),
+        'order_menu_id' => $orderMenu->getKey(),
+        'menu_option_value_id' => $menuItemOptionValue->getKey(),
+        'quantity' => 3,
+    ]);
+
+    $order->subtractStock();
+
+    expect($breadStock->refresh()->quantity)->toBe(6)
+        ->and($cheeseStock->refresh()->quantity)->toBe(4)
+        ->and($breadStock->history()->first())->order_id->toBe($order->getKey())
+        ->and($tomato->stocks()->count())->toBe(0);
 });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Igniter\Cart\Models\Concerns;
 
+use Igniter\Cart\Classes\IngredientDemand;
 use Igniter\Cart\Models\Menu;
 use Igniter\Cart\Models\MenuItemOptionValue;
 use Igniter\Cart\Models\OrderMenu;
@@ -46,6 +47,22 @@ trait ManagesOrderItems
                     );
                 });
         });
+
+        $this->subtractIngredientStock();
+    }
+
+    /**
+     * Subtract the ingredients used by the order items and options from ingredient stock
+     */
+    public function subtractIngredientStock(): void
+    {
+        IngredientDemand::fromOrder($this)
+            ->forLocation($this->location)
+            ->each(function(array $item): void {
+                $item['ingredient']->getStockByLocation($this->location)->updateStockSold(
+                    $this->getKey(), $item['quantity'],
+                );
+            });
     }
 
     /**

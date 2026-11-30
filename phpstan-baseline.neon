@@ -357,7 +357,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Igniter\\Cart\\Models\\Stock\:\:\$stockable\.$#'
 			identifier: property.notFound
-			count: 2
+			count: 3
 			path: src/Models/Stock.php
 
 		-

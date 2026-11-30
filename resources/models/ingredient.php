@@ -93,6 +93,13 @@ $config['list']['columns'] = [
         'label' => 'lang:igniter.cart::default.ingredients.column_is_allergen',
         'type' => 'switch',
     ],
+    'stock_qty' => [
+        'label' => 'lang:igniter.cart::default.ingredients.column_stock_qty',
+        'type' => 'partial',
+        'path' => 'ingredients/stock_qty_column',
+        'sortable' => false,
+        'searchable' => false,
+    ],
     'status' => [
         'label' => 'lang:igniter::admin.label_status',
         'type' => 'switch',
@@ -166,6 +173,27 @@ $config['form']['fields'] = [
         'type' => 'switch',
         'span' => 'left',
         'default' => 0,
+    ],
+    'unit' => [
+        'label' => 'lang:igniter.cart::default.ingredients.label_unit',
+        'type' => 'text',
+        'span' => 'right',
+        'comment' => 'lang:igniter.cart::default.ingredients.help_unit',
+    ],
+    'locations' => [
+        'label' => 'lang:igniter::admin.label_location',
+        'type' => 'relation',
+        'span' => 'left',
+        'valueFrom' => 'locations',
+        'nameFrom' => 'location_name',
+        'comment' => 'lang:igniter.cart::default.ingredients.help_locations',
+    ],
+    'stock_qty' => [
+        'label' => 'lang:igniter.cart::default.menus.label_stock_qty',
+        'type' => 'stockeditor',
+        'span' => 'right',
+        'context' => ['edit'],
+        'comment' => 'lang:igniter.cart::default.ingredients.help_stock_qty',
     ],
 ];
 

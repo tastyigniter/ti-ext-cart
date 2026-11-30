@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Igniter\Cart\Models;
 
 use Igniter\Cart\Models\Casts\CurrencyAmount;
+use Igniter\Cart\Models\Concerns\ConsumesIngredients;
 use Igniter\Cart\Models\Concerns\Stockable;
 use Igniter\Flame\Database\Factories\HasFactory;
 use Igniter\Flame\Database\Model;
 use Igniter\Flame\Database\Traits\Sortable;
 use Igniter\Flame\Database\Traits\Validation;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * MenuOptionValue Model Class
@@ -27,13 +29,17 @@ use Igniter\Flame\Database\Traits\Validation;
  * @property int $free_quantity
  * @property string|null $display_type
  * @property-read mixed $stock_qty
+ * @property-read Collection<int, Ingredient> $ingredients
  * @mixin Model
  */
 class MenuOptionValue extends Model
 {
+    use ConsumesIngredients;
     use HasFactory;
     use Sortable;
-    use Stockable;
+    use Stockable {
+        outOfStock as stockableOutOfStock;
+    }
     use Validation;
 
     protected static $ingredientOptionsCache;
@@ -62,7 +68,7 @@ class MenuOptionValue extends Model
             'option' => [MenuOption::class],
         ],
         'morphToMany' => [
-            'ingredients' => [Ingredient::class, 'name' => 'ingredientable'],
+            'ingredients' => [Ingredient::class, 'name' => 'ingredientable', 'pivotKey' => 'quantity'],
         ],
     ];
 
@@ -107,6 +113,15 @@ class MenuOptionValue extends Model
         return $this->option?->locations;
     }
 
+    /**
+     * Out of stock when the option value's own tracked stock runs out
+     * or any tracked ingredient it uses runs out.
+     */
+    public function outOfStock($location = null): bool
+    {
+        return $this->stockableOutOfStock($location) || $this->ingredientsOutOfStock($location);
+    }
+
     //
     // Events
     //
@@ -117,6 +132,6 @@ class MenuOptionValue extends Model
      */
     public function addMenuAllergens(array $allergenIds = []): void
     {
-        $this->ingredients()->sync($allergenIds);
+        $this->syncIngredientUsage($allergenIds);
     }
 }

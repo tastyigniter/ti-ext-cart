@@ -9,15 +9,24 @@ use Igniter\Admin\Models\StatusHistory;
 use Igniter\Cart\Models\Order;
 use Igniter\Flame\Exception\ApplicationException;
 use Igniter\Flame\Traits\EventEmitter;
+use Igniter\User\Models\User;
 use Illuminate\Support\Carbon;
 
 class StatusWorkflowManager
 {
     use EventEmitter;
 
-    public function isEnabledFor(?int $userId): bool
+    public function isEnabledFor(User|int|null $user): bool
     {
         if (!filter_var(setting('enable_status_workflow', true), FILTER_VALIDATE_BOOLEAN)) {
+            return false;
+        }
+
+        if (is_int($user)) {
+            $user = $user > 0 ? User::query()->find($user) : null;
+        }
+
+        if (!$user instanceof User || !$user->isEnabled()) {
             return false;
         }
 
@@ -25,11 +34,7 @@ class StatusWorkflowManager
             ->map(fn(mixed $id): int => (int)$id)
             ->filter(fn(int $id): bool => $id > 0);
 
-        if ($limit->isEmpty()) {
-            return true;
-        }
-
-        return $userId !== null && $userId > 0 && $limit->contains($userId);
+        return $limit->isEmpty() || $limit->contains((int)$user->getKey());
     }
 
     public function accept(Order $order, int $minutes = 0, ?int $staffId = null): Order

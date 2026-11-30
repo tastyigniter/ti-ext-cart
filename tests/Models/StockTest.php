@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Igniter\Cart\Tests\Models;
 
+use Igniter\Cart\Models\Ingredient;
 use Igniter\Cart\Models\Menu;
 use Igniter\Cart\Models\Stock;
 use Igniter\Flame\Database\Model;
@@ -370,4 +371,19 @@ it('does not alter quantity when marking out of stock override', function(): voi
     $stock->applyOutOfStockOverride(Stock::OOS_INDEFINITELY);
 
     expect($stock->fresh()->quantity)->toBe(10);
+});
+
+it('finds ingredient stock by ingredient name and type', function(): void {
+    $ingredient = Ingredient::factory()->create(['name' => 'Sourdough bread', 'unit' => 'slice']);
+    $stock = Stock::factory()->for($ingredient, 'stockable')->create();
+
+    expect(Stock::query()->applySearch('sourdough')->pluck('id')->all())->toBe([$stock->getKey()])
+        ->and($stock->stockable_type_name)->toBe(lang('igniter.cart::default.stocks.text_stockable_type_ingredient'))
+        ->and($stock->mailGetData()['stock_unit'])->toBe('slice');
+});
+
+it('returns an empty stock unit for menu stock mail data', function(): void {
+    $stock = Stock::factory()->for(Menu::factory()->create(), 'stockable')->create();
+
+    expect($stock->mailGetData()['stock_unit'])->toBe('');
 });

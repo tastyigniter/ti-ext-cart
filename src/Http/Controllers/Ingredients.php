@@ -70,4 +70,9 @@ class Ingredients extends AdminController
 
         AdminMenu::setContext('menus', 'restaurant');
     }
+
+    public function listExtendQuery($query): void
+    {
+        $query->with(['stocks', 'locations']);
+    }
 }

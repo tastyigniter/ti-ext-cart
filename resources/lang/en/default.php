@@ -90,6 +90,7 @@ return [
 
     'alert_out_of_stock' => '%s is currently out of stock.',
     'alert_low_on_stock' => '%s is currently low on stock, stock left is %s.',
+    'alert_ingredient_low_on_stock' => 'Sorry, there is not enough %s for your order, only %s left.',
     'alert_menu_not_found' => '%s not found, please add from the local menus page.',
     'alert_no_menu_selected' => 'Please select a menu to add to your order.',
     'alert_menu_order_type_restriction' => 'The selected menu item <b>%s</b> is not available for <b>%s</b>',
@@ -430,6 +431,9 @@ return [
         'label_special_price' => 'Special Price',
         'label_special_type' => 'Special Type',
         'label_ingredients' => 'Ingredients/Allergens',
+        'label_ingredient' => 'Ingredient',
+        'label_ingredient_quantity' => 'Quantity used',
+        'help_ingredient_usage' => 'How much of each ingredient one portion uses. Use 0 to show the ingredient as a label only, without subtracting it from stock.',
         'label_validity' => 'Validity',
         'label_recurring_every' => 'Recurring days',
         'label_recurring_from_time' => 'Recurring from time',
@@ -454,7 +458,19 @@ return [
 
         'label_is_allergen' => 'Is an allergen',
         'label_image' => 'Image',
+        'label_unit' => 'Unit',
+        'column_stock_qty' => 'Stock',
         'help_photo' => 'Select a file to update ingredient image, otherwise leave blank.',
+        'help_unit' => 'The unit stock and recipe quantities are counted in, e.g. slice, leaf, g or ml.',
+        'help_locations' => 'Locations that stock this ingredient. Leave blank for all locations.',
+        'help_stock_qty' => 'Total stock available for this ingredient at all selected locations.',
+
+        'button_manage_ingredients' => 'Manage Ingredients',
+        'text_title_manage_ingredients' => 'Manage Ingredients',
+        'text_manage_ingredients_description' => 'How much of each ingredient one portion of <b>%s</b> uses. Use 0 to show the ingredient as a label only, without subtracting it from stock.',
+        'text_save_first' => 'Save first to manage ingredients',
+        'text_no_ingredients' => 'No ingredients',
+        'alert_ingredients_updated' => 'Ingredients updated',
     ],
 
     'categories' => [
@@ -496,6 +512,8 @@ return [
         'text_action_waste' => '[-] Waste',
         'text_stockable_type_menu' => 'Menu Item',
         'text_stockable_type_menu_option_value' => 'Menu Option Value',
+        'text_stockable_type_ingredient' => 'Ingredient',
+        'text_filter_stockable_type' => 'View all types',
 
         'label_is_tracked' => 'Track Stock',
         'label_quantity' => 'Stock Quantity',

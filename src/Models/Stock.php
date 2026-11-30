@@ -93,6 +93,7 @@ class Stock extends Model
     protected array $stockableTypes = [
         'menus' => 'igniter.cart::default.stocks.text_stockable_type_menu',
         'menu_option_values' => 'igniter.cart::default.stocks.text_stockable_type_menu_option_value',
+        'ingredients' => 'igniter.cart::default.stocks.text_stockable_type_ingredient',
     ];
 
     protected array $queryModifierFilters = [
@@ -173,7 +174,7 @@ class Stock extends Model
                 ->whereHasMorph('stockable', [Menu::class], function($stockable) use ($like): void {
                     $stockable->where('menu_name', 'like', $like);
                 })
-                ->orWhereHasMorph('stockable', [MenuOptionValue::class], function($stockable) use ($like): void {
+                ->orWhereHasMorph('stockable', [MenuOptionValue::class, Ingredient::class], function($stockable) use ($like): void {
                     $stockable->where('name', 'like', $like);
                 });
         });
@@ -387,6 +388,7 @@ class Stock extends Model
     {
         return [
             'stock_name' => $this->stockable->getStockableName(),
+            'stock_unit' => $this->stockable->getStockableUnit() ?? '',
             'location_name' => $this->location->location_name,
             'quantity' => $this->quantity,
             'low_stock_threshold' => $this->low_stock_threshold,
