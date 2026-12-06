@@ -30,6 +30,7 @@ use Igniter\User\Models\Concerns\Assignable;
 use Igniter\User\Models\Concerns\HasCustomer;
 use Igniter\User\Models\Customer;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Event;
 use Override;
 
 /**
@@ -359,6 +360,10 @@ class Order extends Model
 
     public function mailGetRecipients($type): array
     {
+        if (Event::dispatch('igniter.cart.beforeOrderMailRecipients', [$this, $type], true) === false) {
+            return [];
+        }
+
         $recipients = [];
         if (in_array($type, (array)setting('order_email', []))) {
             switch ($type) {

@@ -303,6 +303,16 @@ it('gets mail recipients correctly for customer type', function(): void {
     expect($recipients)->toBe([[$order->email, $order->customer_name]]);
 });
 
+it('returns no mail recipients when a listener vetoes them', function(): void {
+    $order = Order::factory()->create(['email' => 'customer@example.com']);
+    setting()->set(['order_email' => ['customer', 'admin']]);
+
+    Event::listen('igniter.cart.beforeOrderMailRecipients', fn(Order $model, string $type): ?bool => $type === 'customer' ? false : null);
+
+    expect($order->mailGetRecipients('customer'))->toBe([])
+        ->and($order->mailGetRecipients('admin'))->toBe([[setting('site_email'), setting('site_name')]]);
+});
+
 it('gets mail recipients correctly for location type', function(): void {
     $location = Location::factory()->create();
     $order = Order::factory()->for($location)->create();

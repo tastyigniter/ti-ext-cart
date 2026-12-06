@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\Cart\Http\Requests;
 
 use Igniter\System\Classes\FormRequest;
+use Illuminate\Validation\Rule;
 use Override;
 
 class MenuRequest extends FormRequest
@@ -16,6 +17,7 @@ class MenuRequest extends FormRequest
             'menu_name' => lang('igniter::admin.label_name'),
             'menu_description' => lang('igniter::admin.label_description'),
             'menu_price' => lang('igniter.cart::default.menus.label_price'),
+            'sku' => lang('igniter.cart::default.menus.label_sku'),
             'categories.*' => lang('igniter.cart::default.menus.label_category'),
             'ingredients.*' => lang('igniter.cart::default.menus.label_ingredients'),
             'ingredient_usage.*.ingredient_id' => lang('igniter.cart::default.menus.label_ingredient'),
@@ -37,6 +39,7 @@ class MenuRequest extends FormRequest
             'menu_name' => ['required', 'string', 'between:2,255'],
             'menu_description' => ['nullable', 'string', 'between:2,1028'],
             'menu_price' => ['required', 'currency', 'min:0'],
+            'sku' => ['nullable', 'string', 'max:64', Rule::unique('menus', 'sku')->ignore($this->getRecordId(), 'menu_id')],
             'categories' => ['nullable', 'array'],
             'categories.*' => ['sometimes', 'required', 'integer'],
             'ingredients' => ['nullable', 'array'],

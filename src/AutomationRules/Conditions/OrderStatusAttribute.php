@@ -64,10 +64,9 @@ class OrderStatusAttribute extends BaseModelAttributesCondition
     /**
      * Checks whether the condition is TRUE for specified parameters
      * @param array $params Specifies a list of parameters as an associative array.
-     * @return bool
      */
     #[Override]
-    public function isTrue(&$params)
+    public function isTrue(&$params): bool
     {
         if (!$status = array_get($params, 'status')) {
             throw new AutomationException('Error evaluating the status attribute condition: the status object is not found in the condition parameters.');

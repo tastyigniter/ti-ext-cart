@@ -64,7 +64,7 @@ it('has validation rules defined', function(): void {
     $menuOptionValue = new MenuOptionValue;
 
     expect($menuOptionValue->rules)->toBeArray()
-        ->and($menuOptionValue->rules)->toHaveCount(4);
+        ->and($menuOptionValue->rules)->toHaveCount(5);
 });
 
 it('configures menu option value model correctly', function(): void {
@@ -75,6 +75,7 @@ it('configures menu option value model correctly', function(): void {
         ->and($menuOptionValue->getFillable())->toEqual([
             'option_id',
             'name',
+            'sku',
             'price',
             'ingredients',
             'priority',

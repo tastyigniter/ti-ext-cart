@@ -177,10 +177,9 @@ class OrderAttribute extends BaseModelAttributesCondition
     /**
      * Checks whether the condition is TRUE for specified parameters
      * @param array $params Specifies a list of parameters as an associative array.
-     * @return bool
      */
     #[Override]
-    public function isTrue(&$params)
+    public function isTrue(&$params): bool
     {
         if (!$order = array_get($params, 'order')) {
             throw new AutomationException('Error evaluating the order attribute condition: the order object is not found in the condition parameters.');

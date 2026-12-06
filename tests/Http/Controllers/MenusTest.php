@@ -96,3 +96,40 @@ it('renders menu ingredient usage rows with ingredient models', function(): void
         ->assertSee('name="Menu[ingredient_usage][0][quantity]"', false)
         ->assertSee('value="4"', false);
 });
+
+it('saves menu sku', function(): void {
+    $menu = Menu::factory()->create();
+
+    actingAsSuperUser()
+        ->post(route('igniter.cart.menus', ['slug' => 'edit/'.$menu->getKey()]), [
+            'Menu' => [
+                'menu_name' => 'Burger',
+                'menu_price' => 10.00,
+                'sku' => 'BURGER-1',
+            ],
+        ], [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-IGNITER-REQUEST-HANDLER' => 'onSave',
+        ]);
+
+    expect(Menu::find($menu->getKey()))->sku->toBe('BURGER-1');
+});
+
+it('rejects a menu sku already used by another menu', function(): void {
+    Menu::factory()->create(['sku' => 'BURGER-1']);
+    $menu = Menu::factory()->create();
+
+    actingAsSuperUser()
+        ->post(route('igniter.cart.menus', ['slug' => 'edit/'.$menu->getKey()]), [
+            'Menu' => [
+                'menu_name' => 'Burger',
+                'menu_price' => 10.00,
+                'sku' => 'BURGER-1',
+            ],
+        ], [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-IGNITER-REQUEST-HANDLER' => 'onSave',
+        ]);
+
+    expect(Menu::find($menu->getKey()))->sku->toBeNull();
+});

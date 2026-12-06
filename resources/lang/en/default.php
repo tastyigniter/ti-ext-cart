@@ -370,6 +370,7 @@ return [
         'label_option_enabled' => 'Is Enabled?',
         'label_option_group_name' => 'Name',
         'label_option_price' => 'Price',
+        'label_option_sku' => 'SKU / PLU',
         'label_option_id' => 'Option ID',
         'label_option_display_type' => 'Option Display Type',
         'label_option_default_value' => 'Pre-selected',
@@ -415,6 +416,8 @@ return [
         'column_stock_qty' => 'Stock Qty',
 
         'label_price' => 'Price',
+        'label_sku' => 'SKU / PLU',
+        'help_sku' => 'Unique code used to match this item with external systems such as POS or delivery platforms.',
         'label_category' => 'Category',
         'label_image' => 'Image',
         'label_stock_qty' => 'Stock Quantity',
