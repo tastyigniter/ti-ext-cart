@@ -121,7 +121,7 @@ class Order extends Model
 
     protected $timeFormat = 'H:i';
 
-    public $guarded = ['ip_address', 'user_agent', 'hash', 'total_items', 'order_total'];
+    public $guarded = ['ip_address', 'user_agent', 'hash', 'total_items', 'order_total', 'invoice_prefix', 'invoice_date'];
 
     protected $hidden = ['cart'];
 

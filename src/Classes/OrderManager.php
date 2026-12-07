@@ -36,11 +36,44 @@ class OrderManager
 
     protected ?Customer $customer = null;
 
+    /**
+     * Order columns that checkout data must never set. They are managed by the
+     * system (status, assignment, payment processing, invoicing), not the customer.
+     *
+     * @var array<int, string>
+     */
+    protected static array $protectedAttributes = [
+        'status_id',
+        'status_updated_at',
+        'processed',
+        'assignee_id',
+        'assignee_group_id',
+        'assignee_updated_at',
+        'invoice_prefix',
+        'invoice_date',
+    ];
+
     public function __construct()
     {
         $this->cart = resolve(CartManager::class)->getCart();
         $this->location = App::make('location');
         $this->customer = Auth::customer();
+    }
+
+    /**
+     * Add order columns that checkout data must never set.
+     */
+    public static function protectAttributes(array $attributes): void
+    {
+        static::$protectedAttributes = array_values(array_unique(array_merge(static::$protectedAttributes, $attributes)));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function getProtectedAttributes(): array
+    {
+        return static::$protectedAttributes;
     }
 
     public function setLocation(Location $location): static
@@ -193,6 +226,8 @@ class OrderManager
      */
     public function saveOrder($order, array $data)
     {
+        $data = array_except($data, static::getProtectedAttributes());
+
         Event::dispatch('igniter.checkout.beforeSaveOrder', [$order, $data]);
 
         if ($this->customer instanceof Customer) {

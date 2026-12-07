@@ -468,7 +468,7 @@ it('configures order model correctly', function(): void {
         ->and($order->getTable())->toBe('orders')
         ->and($order->getKeyName())->toBe('order_id')
         ->and($order->getGuarded())->toEqual([
-            'ip_address', 'user_agent', 'hash', 'total_items', 'order_total',
+            'ip_address', 'user_agent', 'hash', 'total_items', 'order_total', 'invoice_prefix', 'invoice_date',
         ])
         ->and($order->getAppends())->toEqual([
             'customer_name', 'order_type_name', 'order_date_time', 'formatted_address', 'status_name',
@@ -505,4 +505,17 @@ it('configures order model correctly', function(): void {
         ->and($order->relation['hasMany']['menu_options'])->toEqual(OrderMenuOptionValue::class)
         ->and($order->relation['hasMany']['totals'])->toEqual(OrderTotal::class)
         ->and($order->getGlobalScopes())->toHaveKey(OrderScope::class);
+});
+
+it('does not mass assign the invoice prefix or date', function(): void {
+    $order = new Order;
+    $order->fill([
+        'first_name' => 'Test',
+        'invoice_prefix' => '<script>alert(1)</script>',
+        'invoice_date' => '2020-01-01 00:00:00',
+    ]);
+
+    expect($order->first_name)->toBe('Test')
+        ->and($order->invoice_prefix)->toBeNull()
+        ->and($order->invoice_date)->toBeNull();
 });

@@ -223,6 +223,76 @@ it('saves order', function(): void {
     Event::assertDispatched('igniter.checkout.afterSaveOrder');
 });
 
+it('does not let checkout data set the invoice prefix or date', function(): void {
+    $order = Order::factory()->create(['invoice_prefix' => null, 'invoice_date' => null]);
+
+    $this->manager->saveOrder($order, [
+        'first_name' => 'Test',
+        'last_name' => 'User',
+        'email' => 'test@example.com',
+        'invoice_prefix' => '<script>alert(1)</script>',
+        'invoice_date' => '2020-01-01 00:00:00',
+    ]);
+
+    $order = $order->fresh();
+    expect($order->invoice_prefix)->toBeNull()
+        ->and($order->invoice_date)->toBeNull();
+});
+
+it('does not let checkout data set system managed order columns', function(): void {
+    $order = Order::factory()->create([
+        'status_id' => 1,
+        'processed' => false,
+        'assignee_id' => null,
+        'assignee_group_id' => null,
+        'status_updated_at' => null,
+        'assignee_updated_at' => null,
+    ]);
+
+    $this->manager->saveOrder($order, [
+        'first_name' => 'Test',
+        'last_name' => 'User',
+        'email' => 'test@example.com',
+        'status_id' => 5,
+        'processed' => true,
+        'assignee_id' => 1,
+        'assignee_group_id' => 1,
+        'status_updated_at' => '2020-01-01 00:00:00',
+        'assignee_updated_at' => '2020-01-01 00:00:00',
+    ]);
+
+    $order = $order->fresh();
+    expect($order->first_name)->toBe('Test')
+        ->and($order->status_id)->toBe(1)
+        ->and($order->processed)->toBeFalse()
+        ->and($order->assignee_id)->toBeNull()
+        ->and($order->assignee_group_id)->toBeNull()
+        ->and($order->status_updated_at)->toBeNull()
+        ->and($order->assignee_updated_at)->toBeNull();
+});
+
+it('lets extensions protect more order columns from checkout data', function(): void {
+    $original = OrderManager::getProtectedAttributes();
+    OrderManager::protectAttributes(['comment', 'status_id']);
+
+    try {
+        expect(OrderManager::getProtectedAttributes())->toBe([...$original, 'comment']);
+
+        $order = Order::factory()->create(['comment' => 'Original']);
+
+        $this->manager->saveOrder($order, [
+            'first_name' => 'Test',
+            'last_name' => 'User',
+            'email' => 'test@example.com',
+            'comment' => 'Injected',
+        ]);
+
+        expect($order->fresh()->comment)->toBe('Original');
+    } finally {
+        (fn() => static::$protectedAttributes = $original)->call(new OrderManager);
+    }
+});
+
 it('processes payment when order total is zero or less', function(): void {
     Event::fake([
         'igniter.checkout.beforePayment',
