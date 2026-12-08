@@ -43,6 +43,7 @@ class OrderManager
      * @var array<int, string>
      */
     protected static array $protectedAttributes = [
+        'address_id',
         'status_id',
         'status_updated_at',
         'processed',

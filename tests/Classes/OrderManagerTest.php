@@ -271,6 +271,63 @@ it('does not let checkout data set system managed order columns', function(): vo
         ->and($order->assignee_updated_at)->toBeNull();
 });
 
+it('does not let checkout data link a guest order to another customers saved address', function(): void {
+    $otherAddress = Address::factory()->create(['customer_id' => $this->customer->getKey(), 'address_1' => 'Other Street']);
+    $order = Order::factory()->create(['customer_id' => null, 'address_id' => null]);
+
+    $this->manager->saveOrder($order, [
+        'first_name' => 'Test',
+        'last_name' => 'User',
+        'email' => 'test@example.com',
+        'address_id' => $otherAddress->getKey(),
+    ]);
+
+    expect($order->fresh()->address_id)->toBeNull();
+
+    $this->manager->saveOrder($order, [
+        'first_name' => 'Test',
+        'last_name' => 'User',
+        'email' => 'test@example.com',
+        'address_id' => $otherAddress->getKey(),
+        'address_1' => '123 Main St',
+        'city' => 'Somewhere',
+        'postcode' => '12345',
+        'country_id' => 123,
+    ]);
+
+    $order = $order->fresh();
+    expect($order->address_id)->not->toBeNull()
+        ->and($order->address_id)->not->toBe($otherAddress->getKey())
+        ->and($order->address->address_1)->toBe('123 Main St')
+        ->and($otherAddress->fresh()->address_1)->toBe('Other Street');
+});
+
+it('does not let checkout data set another customers address as the customer default', function(): void {
+    $otherCustomer = Customer::factory()->create();
+    $otherAddress = Address::factory()->create(['customer_id' => $otherCustomer->getKey(), 'address_1' => 'Other Street']);
+    $order = Order::factory()->create(['customer_id' => $this->customer->getKey(), 'address_id' => null]);
+
+    $manager = new OrderManager;
+    $manager->setCustomer($this->customer);
+    $manager->saveOrder($order, [
+        'first_name' => 'Test',
+        'last_name' => 'User',
+        'email' => 'test@example.com',
+        'address_id' => $otherAddress->getKey(),
+        'address_1' => '123 Main St',
+        'city' => 'Somewhere',
+        'postcode' => '12345',
+        'country_id' => 123,
+    ]);
+
+    $order = $order->fresh();
+    $customer = $this->customer->fresh();
+    expect($order->address_id)->not->toBe($otherAddress->getKey())
+        ->and($customer->address_id)->toBe($order->address_id)
+        ->and($order->address->customer_id)->toBe($this->customer->getKey())
+        ->and($otherAddress->fresh()->address_1)->toBe('Other Street');
+});
+
 it('lets extensions protect more order columns from checkout data', function(): void {
     $original = OrderManager::getProtectedAttributes();
     OrderManager::protectAttributes(['comment', 'status_id']);
