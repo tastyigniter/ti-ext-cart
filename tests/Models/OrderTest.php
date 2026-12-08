@@ -22,6 +22,7 @@ use Igniter\Cart\Models\OrderMenu;
 use Igniter\Cart\Models\OrderMenuOptionValue;
 use Igniter\Cart\Models\OrderTotal;
 use Igniter\Cart\Models\Scopes\OrderScope;
+use Igniter\Cart\Models\Stock;
 use Igniter\Local\Models\Concerns\Locationable;
 use Igniter\Local\Models\Location;
 use Igniter\PayRegister\Models\Payment;
@@ -33,6 +34,7 @@ use Igniter\User\Models\Concerns\Assignable;
 use Igniter\User\Models\Concerns\HasCustomer;
 use Igniter\User\Models\Customer;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Mail;
 
 it('returns customer addresses', function(): void {
     $customer = Customer::factory()->hasAddresses(3)->create();
@@ -518,4 +520,35 @@ it('does not mass assign the invoice prefix or date', function(): void {
     expect($order->first_name)->toBe('Test')
         ->and($order->invoice_prefix)->toBeNull()
         ->and($order->invoice_date)->toBeNull();
+});
+
+it('processes a payment and subtracts stock only once when two requests mark the same order', function(): void {
+    Mail::fake();
+    Event::fake([OrderPaymentProcessedEvent::class]);
+
+    $order = Order::factory()->create(['processed' => false]);
+    $menu = Menu::factory()->hasAttached($order->location)->create();
+    $stock = Stock::factory()
+        ->for($order->location)
+        ->for($menu, 'stockable')
+        ->create(['quantity' => 5, 'is_tracked' => true]);
+    OrderMenu::create([
+        'order_id' => $order->getKey(),
+        'menu_id' => $menu->getKey(),
+        'quantity' => 1,
+        'price' => 10,
+        'subtotal' => 10,
+    ]);
+
+    // A gateway return and its webhook load the order before either marks it processed.
+    $fromReturn = Order::find($order->getKey());
+    $fromWebhook = Order::find($order->getKey());
+
+    expect($fromReturn->markAsPaymentProcessed())->toBeTrue()
+        ->and($fromWebhook->markAsPaymentProcessed())->toBeTrue()
+        ->and($fromWebhook->processed)->toBeTrue()
+        ->and($stock->fresh()->quantity)->toBe(4)
+        ->and($stock->history()->where('state', Stock::STATE_SOLD)->count())->toBe(1);
+
+    Event::assertDispatchedTimes(OrderPaymentProcessedEvent::class, 1);
 });

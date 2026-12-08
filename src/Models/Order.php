@@ -30,6 +30,7 @@ use Igniter\User\Models\Concerns\Assignable;
 use Igniter\User\Models\Concerns\HasCustomer;
 use Igniter\User\Models\Customer;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Override;
 
@@ -315,12 +316,27 @@ class Order extends Model
 
     public function markAsPaymentProcessed()
     {
-        if (!$this->processed) {
+        if ($this->processed) {
+            return $this->processed;
+        }
+
+        $processedNow = DB::transaction(function(): bool {
+            if ($this->exists && static::query()->whereKey($this->getKey())->lockForUpdate()->value('processed')) {
+                $this->processed = true;
+                $this->syncOriginalAttribute('processed');
+
+                return false;
+            }
+
             OrderBeforePaymentProcessedEvent::dispatch($this);
 
             $this->processed = true;
             $this->saveQuietly();
 
+            return true;
+        }, 3);
+
+        if ($processedNow) {
             // saveQuietly() bypasses the HasInvoice saved listener,
             // so generate the invoice explicitly.
             if ($this->isPaymentProcessed() && !$this->hasInvoice()) {

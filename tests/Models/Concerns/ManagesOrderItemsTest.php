@@ -19,6 +19,7 @@ use Igniter\Cart\Models\OrderMenuOptionValue;
 use Igniter\Cart\Models\Stock;
 use Igniter\Local\Models\Location;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 it('subtracts stock correctly', function(): void {
     $order = Order::factory()->create();
@@ -353,4 +354,66 @@ it('subtracts ingredient stock used by order items and options', function(): voi
         ->and($cheeseStock->refresh()->quantity)->toBe(4)
         ->and($breadStock->history()->first())->order_id->toBe($order->getKey())
         ->and($tomato->stocks()->count())->toBe(0);
+});
+
+it('records every oversold unit when staged orders for low stock are all paid', function(): void {
+    Mail::fake();
+    $location = Location::factory()->create();
+    $menu = Menu::factory()->hasAttached($location)->create();
+    $stock = Stock::factory()
+        ->for($location)
+        ->for($menu, 'stockable')
+        ->create(['quantity' => 1, 'is_tracked' => true]);
+
+    // Three checkouts validated against stock=1 before any of them was paid.
+    $orders = collect(range(1, 3))->map(function() use ($location, $menu): Order {
+        $order = Order::factory()->for($location)->create(['processed' => false]);
+        OrderMenu::create([
+            'order_id' => $order->getKey(),
+            'menu_id' => $menu->getKey(),
+            'quantity' => 1,
+            'price' => 10,
+            'subtotal' => 10,
+        ]);
+
+        return $order;
+    });
+
+    $orders->each(fn(Order $order) => $order->markAsPaymentProcessed());
+
+    expect($stock->fresh()->quantity)->toBe(-2)
+        ->and($stock->history()->where('state', Stock::STATE_SOLD)->count())->toBe(3);
+});
+
+it('locks the stock rows an order uses in id order before subtracting', function(): void {
+    $order = Order::factory()->create();
+    $menus = Menu::factory()->count(2)->hasAttached($order->location)->create();
+    $stocks = $menus->map(fn(Menu $menu) => Stock::factory()
+        ->for($order->location)
+        ->for($menu, 'stockable')
+        ->create(['quantity' => 10, 'is_tracked' => true]));
+
+    // Order lines in reverse stock id order.
+    foreach ($menus->reverse() as $menu) {
+        OrderMenu::create([
+            'order_id' => $order->getKey(),
+            'menu_id' => $menu->getKey(),
+            'quantity' => 2,
+        ]);
+    }
+
+    $queries = [];
+    DB::listen(function($query) use (&$queries): void {
+        $queries[] = $query;
+    });
+
+    $order->subtractStock();
+
+    $lockQuery = collect($queries)->first(fn($query): bool => str_contains($query->sql, 'for update')
+        && str_contains($query->sql, (new Stock)->getTable()));
+
+    expect($lockQuery)->not->toBeNull()
+        ->and($lockQuery->sql)->toContain('order by `id` asc')
+        ->and($lockQuery->sql)->toContain('in ('.$stocks->pluck('id')->sort()->implode(', ').')')
+        ->and($stocks->map(fn(Stock $stock) => $stock->fresh()->quantity)->all())->toBe([8, 8]);
 });

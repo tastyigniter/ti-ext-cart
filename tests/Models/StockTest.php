@@ -6,6 +6,7 @@ namespace Igniter\Cart\Tests\Models;
 
 use Igniter\Cart\Models\Ingredient;
 use Igniter\Cart\Models\Menu;
+use Igniter\Cart\Models\Order;
 use Igniter\Cart\Models\Stock;
 use Igniter\Flame\Database\Model;
 use Igniter\Flame\Exception\ApplicationException;
@@ -386,4 +387,70 @@ it('returns an empty stock unit for menu stock mail data', function(): void {
     $stock = Stock::factory()->for(Menu::factory()->create(), 'stockable')->create();
 
     expect($stock->mailGetData()['stock_unit'])->toBe('');
+});
+
+it('lets sold stock go below zero so overselling stays visible', function(): void {
+    Mail::fake();
+    $orders = Order::factory()->count(2)->create();
+    $stock = Stock::factory()->create([
+        'quantity' => 1,
+        'is_tracked' => true,
+        'low_stock_alert' => false,
+    ]);
+
+    $stock->updateStockSold($orders[0]->getKey(), 3);
+
+    expect($stock->quantity)->toBe(-2)
+        ->and($stock->fresh()->quantity)->toBe(-2)
+        ->and($stock->history()->where('state', Stock::STATE_SOLD)->sum('quantity'))->toEqual(3);
+});
+
+it('lets waste and returned stock go below zero', function(string $state): void {
+    Mail::fake();
+    $orders = Order::factory()->count(2)->create();
+    $stock = Stock::factory()->create([
+        'quantity' => 2,
+        'is_tracked' => true,
+        'low_stock_alert' => false,
+    ]);
+
+    $stock->updateStock(5, $state);
+
+    expect($stock->fresh()->quantity)->toBe(-3);
+})->with([Stock::STATE_WASTE, Stock::STATE_RETURNED]);
+
+it('does not lose stock movements made through stale models', function(): void {
+    Mail::fake();
+    $orders = Order::factory()->count(2)->create();
+    $stock = Stock::factory()->create([
+        'quantity' => 5,
+        'is_tracked' => true,
+        'low_stock_alert' => false,
+    ]);
+
+    // Two requests load the same row before either writes, as concurrent checkouts do.
+    $first = Stock::find($stock->getKey());
+    $second = Stock::find($stock->getKey());
+
+    $first->updateStockSold($orders[0]->getKey(), 1);
+    $second->updateStockSold($orders[1]->getKey(), 1);
+    $first->updateStock(4, Stock::STATE_RESTOCK);
+
+    expect($stock->fresh()->quantity)->toBe(7)
+        ->and($second->quantity)->toBe(3)
+        ->and($first->quantity)->toBe(7);
+});
+
+it('does not recount stock below zero', function(): void {
+    Mail::fake();
+    $orders = Order::factory()->count(2)->create();
+    $stock = Stock::factory()->create([
+        'quantity' => 5,
+        'is_tracked' => true,
+        'low_stock_alert' => false,
+    ]);
+
+    $stock->updateStock(-4, Stock::STATE_RECOUNT);
+
+    expect($stock->fresh()->quantity)->toBe(0);
 });
