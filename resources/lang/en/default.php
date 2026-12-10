@@ -536,7 +536,7 @@ return [
         'help_is_tracked' => 'When enabled, ordered menu and/or options quantities are automatically subtracted.',
         'help_low_stock_alert' => 'Enable automated low stock alerts so that you receive emails when the stock quantity falls below or equals the specified threshold.',
 
-        'alert_warning_confirm' => 'Are you sure you want to mark the stock as out of stock? This will update the stock quantity to 0.',
+        'alert_warning_confirm' => 'Mark the selected items as out of stock indefinitely? Stock quantities are kept.',
         'alert_stock_not_tracked' => 'The stock is not tracked for %s, please enable stock tracking from the menu item settings.',
         'alert_marked_as_out_of_stock' => 'The stock has been marked as out of stock.',
 

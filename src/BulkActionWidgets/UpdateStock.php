@@ -14,7 +14,7 @@ class UpdateStock extends BaseBulkActionWidget
     #[Override]
     public function handleAction(array $requestData, Collection $records): void
     {
-        $records->each(fn(Stock $stock): bool => $stock->markAsOutOfStock());
+        $records->each(fn(Stock $stock): bool => $stock->applyOutOfStockOverride(Stock::OOS_INDEFINITELY));
 
         flash()->success(lang('igniter.cart::default.stocks.alert_marked_as_out_of_stock'));
     }

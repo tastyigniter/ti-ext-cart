@@ -28,7 +28,7 @@ it('loads inventory page', function(): void {
         ->assertOk();
 });
 
-it('marks as out of stock', function(): void {
+it('marks selected stocks as out of stock indefinitely via bulk action', function(): void {
     $stock = Stock::factory()->create([
         'quantity' => 10,
         'is_tracked' => true,
@@ -48,8 +48,14 @@ it('marks as out of stock', function(): void {
         ])
         ->assertOk();
 
-    expect($stock->fresh()->quantity)->toBe(0)
-        ->and($untrackedStock->fresh()->quantity)->toBe(10);
+    $stock = $stock->fresh();
+    $untrackedStock = $untrackedStock->fresh();
+
+    expect($stock->quantity)->toBe(10)
+        ->and($stock->out_of_stock_type)->toBe(Stock::OOS_INDEFINITELY)
+        ->and($stock->hasOutOfStockOverride())->toBeTrue()
+        ->and($untrackedStock->quantity)->toBe(10)
+        ->and($untrackedStock->out_of_stock_type)->toBeNull();
 });
 
 it('marks stock as out of stock indefinitely via override', function(): void {

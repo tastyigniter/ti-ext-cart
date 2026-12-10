@@ -118,6 +118,20 @@ it('does not update stock when not tracked', function(): void {
     Event::assertNotDispatched('admin.stock.updated');
 });
 
+it('marks tracked stock as out of stock by setting quantity to zero', function(): void {
+    Event::fake(['admin.stock.outOfStock']);
+
+    $stock = Stock::factory()->create([
+        'quantity' => 10,
+        'is_tracked' => true,
+    ]);
+
+    expect($stock->markAsOutOfStock())->toBeTrue()
+        ->and($stock->fresh()->quantity)->toBe(0);
+
+    Event::assertDispatched('admin.stock.outOfStock');
+});
+
 it('throws exception when marking untrackable as out of stock', function(): void {
     $stock = Stock::factory()->create([
         'quantity' => 10,

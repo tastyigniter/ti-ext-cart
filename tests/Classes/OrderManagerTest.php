@@ -346,7 +346,7 @@ it('lets extensions protect more order columns from checkout data', function(): 
 
         expect($order->fresh()->comment)->toBe('Original');
     } finally {
-        (fn() => static::$protectedAttributes = $original)->call(new OrderManager);
+        (fn(): array => static::$protectedAttributes = $original)->call(new OrderManager);
     }
 });
 
