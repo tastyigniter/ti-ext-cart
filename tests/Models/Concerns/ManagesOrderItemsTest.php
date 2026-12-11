@@ -417,3 +417,26 @@ it('locks the stock rows an order uses in id order before subtracting', function
         ->and($lockQuery->sql)->toContain('in ('.$stocks->pluck('id')->sort()->implode(', ').')')
         ->and($stocks->map(fn(Stock $stock) => $stock->fresh()->quantity)->all())->toBe([8, 8]);
 });
+
+it('subtracts only ingredient stock when subtracting ingredient stock', function(): void {
+    $order = Order::factory()->create();
+    $bread = Ingredient::factory()->create(['name' => 'Bread']);
+    $breadStock = Stock::factory()->for($order->location)->for($bread, 'stockable')
+        ->create(['quantity' => 10, 'low_stock_alert' => false]);
+
+    $menu = Menu::factory()->create();
+    $menuStock = Stock::factory()->for($order->location)->for($menu, 'stockable')
+        ->create(['quantity' => 10, 'low_stock_alert' => false]);
+    $menu->syncIngredientUsage([['ingredient_id' => $bread->getKey(), 'quantity' => 2]]);
+
+    OrderMenu::create([
+        'order_id' => $order->getKey(),
+        'menu_id' => $menu->getKey(),
+        'quantity' => 3,
+    ]);
+
+    $order->subtractIngredientStock();
+
+    expect($breadStock->refresh()->quantity)->toBe(4)
+        ->and($menuStock->refresh()->quantity)->toBe(10);
+});

@@ -468,3 +468,21 @@ it('does not recount stock below zero', function(): void {
 
     expect($stock->fresh()->quantity)->toBe(0);
 });
+
+it('saves the computed quantity when updating stock that is not saved yet', function(string $state, int $expected): void {
+    Mail::fake();
+    $stock = Stock::factory()->make([
+        'quantity' => 4,
+        'is_tracked' => true,
+        'low_stock_alert' => false,
+    ]);
+
+    $stock->updateStock(3, $state);
+
+    expect($stock->exists)->toBeTrue()
+        ->and($stock->quantity)->toBe($expected)
+        ->and($stock->fresh()->quantity)->toBe($expected);
+})->with([
+    [Stock::STATE_RESTOCK, 7],
+    [Stock::STATE_RECOUNT, 3],
+]);

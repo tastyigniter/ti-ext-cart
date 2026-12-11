@@ -552,3 +552,14 @@ it('processes a payment and subtracts stock only once when two requests mark the
 
     Event::assertDispatchedTimes(OrderPaymentProcessedEvent::class, 1);
 });
+
+it('does not process the payment again when the order is already marked processed', function(): void {
+    Event::fake([OrderBeforePaymentProcessedEvent::class, OrderPaymentProcessedEvent::class]);
+
+    $order = Order::factory()->create(['processed' => true]);
+
+    expect($order->markAsPaymentProcessed())->toBeTrue();
+
+    Event::assertNotDispatched(OrderBeforePaymentProcessedEvent::class);
+    Event::assertNotDispatched(OrderPaymentProcessedEvent::class);
+});

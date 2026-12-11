@@ -384,12 +384,7 @@ class Stock extends Model
 
     protected function computeStockQuantity($state, int $quantity): int
     {
-        return match ($state) {
-            self::STATE_IN_STOCK, self::STATE_RESTOCK => (int)$this->quantity + $quantity,
-            self::STATE_RECOUNT => max($quantity, 0),
-            self::STATE_SOLD, self::STATE_RETURNED, self::STATE_WASTE => (int)$this->quantity - $quantity,
-            default => 0,
-        };
+        return $state === self::STATE_RECOUNT ? max($quantity, 0) : 0;
     }
 
     protected function shouldAlertOnLowStock(): bool
