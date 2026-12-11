@@ -104,3 +104,23 @@ it('keeps option value ingredient usage when saving the option form', function()
 
     expect($optionValue->fresh()->getIngredientUsage())->toBe([$cheese->getKey() => 2]);
 });
+
+it('saves option value sku', function(): void {
+    $menuOption = MenuOption::factory()->create();
+
+    actingAsSuperUser()
+        ->post(route('igniter.cart.menu_options', ['slug' => 'edit/'.$menuOption->getKey()]), [
+            'MenuOption' => [
+                'option_name' => 'Sauces',
+                'display_type' => 'checkbox',
+                'values' => [
+                    ['option_id' => $menuOption->getKey(), 'price' => 1.00, 'name' => 'Ketchup', 'sku' => 'KETCHUP', 'priority' => 1],
+                ],
+            ],
+        ], [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-IGNITER-REQUEST-HANDLER' => 'onSave',
+        ]);
+
+    expect(MenuOption::find($menuOption->getKey())->option_values->first())->sku->toBe('KETCHUP');
+});

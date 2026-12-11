@@ -11,14 +11,15 @@ it('returns correct attribute labels', function(): void {
 
     $attributes = $request->attributes();
 
-    expect($attributes)->toHaveCount(7)
+    expect($attributes)->toHaveCount(8)
         ->and($attributes)->toHaveKey('option_name', lang('igniter.cart::default.menu_options.label_option_group_name'))
         ->and($attributes)->toHaveKey('display_type', lang('igniter.cart::default.menu_options.label_display_type'))
         ->and($attributes)->toHaveKey('is_required', lang('igniter.cart::default.menu_options.label_option_required'))
         ->and($attributes)->toHaveKey('min_selected', lang('igniter.cart::default.menu_options.label_min_selected'))
         ->and($attributes)->toHaveKey('max_selected', lang('igniter.cart::default.menu_options.label_max_selected'))
         ->and($attributes)->toHaveKey('locations.*', lang('igniter::admin.label_location'))
-        ->and($attributes)->toHaveKey('values', lang('igniter.cart::default.menu_options.label_option_values'));
+        ->and($attributes)->toHaveKey('values', lang('igniter.cart::default.menu_options.label_option_values'))
+        ->and($attributes)->toHaveKey('values.*.sku', lang('igniter.cart::default.menu_options.label_option_sku'));
 });
 
 it('returns correct validation rules', function(): void {
@@ -26,7 +27,7 @@ it('returns correct validation rules', function(): void {
 
     $rules = $request->rules();
 
-    expect($rules)->toHaveCount(16)
+    expect($rules)->toHaveCount(17)
         ->and($rules)->toHaveKey('option_name')
         ->and($rules)->toHaveKey('display_type')
         ->and($rules)->toHaveKey('is_required')
@@ -58,5 +59,20 @@ it('returns correct validation rules', function(): void {
         ->and($rules['values.*.price'])->toContain('nullable', 'currency')
         ->and($rules['values.*.ingredients'])->toContain('nullable', 'array')
         ->and($rules['values.*.ingredients.*'])->toContain('integer')
-        ->and($rules['values.*.priority'])->toContain('integer');
+        ->and($rules['values.*.priority'])->toContain('integer')
+        ->and($rules['values.*.sku'])->toContain('nullable', 'string', 'max:64', 'distinct');
+});
+
+it('adds a unique sku rule for each submitted option value', function(): void {
+    $request = new MenuOptionRequest;
+    $request->merge(['values' => [
+        ['option_value_id' => 5, 'sku' => 'PLU-1'],
+        ['sku' => 'PLU-2'],
+    ]]);
+
+    $rules = $request->rules();
+
+    expect($rules)->toHaveKeys(['values.0.sku', 'values.1.sku'])
+        ->and((string)$rules['values.0.sku'][4])->toBe('unique:menu_option_values,sku,"5",option_value_id')
+        ->and((string)$rules['values.1.sku'][4])->toBe('unique:menu_option_values,sku,NULL,option_value_id');
 });

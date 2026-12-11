@@ -25,6 +25,7 @@ use Override;
  *
  * @property int $menu_id
  * @property string $menu_name
+ * @property string|null $sku
  * @property string $menu_description
  * @property float $menu_price
  * @property int $minimum_qty

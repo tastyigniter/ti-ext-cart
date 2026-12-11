@@ -11,6 +11,7 @@ use Igniter\Local\Models\Concerns\Locationable;
 use Igniter\Local\Models\Location;
 use Igniter\System\Models\Concerns\SendsMailTemplate;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -201,16 +202,14 @@ class Stock extends Model
     public function updateStock(int $quantity, $state = null, array $options = []): bool
     {
         if ($this->shouldUpdateStock($state)) {
-            $stockQty = $this->computeStockQuantity($state, $quantity);
+            $stockQty = $this->applyStockQuantity($state, $quantity);
 
             $history = StockHistory::createHistory($this, $quantity, $state, $options);
 
             if (in_array($state, [self::STATE_IN_STOCK, self::STATE_RESTOCK, self::STATE_RECOUNT])) {
                 $this->low_stock_alert_sent = false;
+                $this->saveQuietly();
             }
-
-            $this->quantity = $stockQty;
-            $this->saveQuietly();
 
             if ($this->hasLowStock() && $this->shouldAlertOnLowStock()) {
                 $this->mailSend('igniter.cart::mail.low_stock_alert', 'location');
@@ -347,25 +346,45 @@ class Stock extends Model
         return strlen((string)$state) && $state !== self::STATE_NONE;
     }
 
-    protected function computeStockQuantity($state, int $quantity): int
+    /**
+     * Write the stock movement to the database and sync the model with the result.
+     *
+     * Relative movements are applied in SQL (quantity = quantity +/- n), so concurrent
+     * movements on the same row never overwrite each other. Decrements are not clamped:
+     * stock sold past zero goes negative, so overselling stays visible to staff.
+     */
+    protected function applyStockQuantity($state, int $quantity): int
     {
-        $stockQty = 0;
-        switch ($state) {
-            case self::STATE_IN_STOCK:
-            case self::STATE_RESTOCK:
-                $stockQty = $this->quantity + $quantity;
-                break;
-            case self::STATE_RECOUNT:
-                $stockQty = $quantity;
-                break;
-            case self::STATE_SOLD:
-            case self::STATE_RETURNED:
-            case self::STATE_WASTE:
-                $stockQty = $this->quantity - $quantity;
-                break;
+        $delta = match ($state) {
+            self::STATE_IN_STOCK, self::STATE_RESTOCK => $quantity,
+            self::STATE_SOLD, self::STATE_RETURNED, self::STATE_WASTE => -$quantity,
+            default => null,
+        };
+
+        if (!$this->exists) {
+            $this->quantity = is_null($delta) ? $this->computeStockQuantity($state, $quantity) : (int)$this->quantity + $delta;
+            $this->saveQuietly();
+
+            return $this->quantity;
         }
 
-        return max($stockQty, 0);
+        $query = $this->newQuery()->whereKey($this->getKey());
+        $query->update([
+            'quantity' => is_null($delta)
+                ? $this->computeStockQuantity($state, $quantity)
+                : DB::raw(sprintf('COALESCE(quantity, 0) + (%d)', $delta)),
+            'updated_at' => $this->freshTimestamp(),
+        ]);
+
+        $this->quantity = (int)$this->newQuery()->whereKey($this->getKey())->value('quantity');
+        $this->syncOriginalAttribute('quantity');
+
+        return $this->quantity;
+    }
+
+    protected function computeStockQuantity($state, int $quantity): int
+    {
+        return $state === self::STATE_RECOUNT ? max($quantity, 0) : 0;
     }
 
     protected function shouldAlertOnLowStock(): bool

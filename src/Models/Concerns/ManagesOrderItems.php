@@ -9,8 +9,10 @@ use Igniter\Cart\Models\Menu;
 use Igniter\Cart\Models\MenuItemOptionValue;
 use Igniter\Cart\Models\OrderMenu;
 use Igniter\Cart\Models\OrderMenuOptionValue;
+use Igniter\Cart\Models\Stock;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use stdClass;
 
 trait ManagesOrderItems
@@ -20,18 +22,65 @@ trait ManagesOrderItems
      */
     public function subtractStock(): void
     {
-        $this->getOrderMenus()->each(function($orderMenu) {
+        $this->subtractStockMovements($this->collectStockMovements());
+    }
+
+    /**
+     * Subtract the ingredients used by the order items and options from ingredient stock
+     */
+    public function subtractIngredientStock(): void
+    {
+        $this->subtractStockMovements($this->collectIngredientStockMovements());
+    }
+
+    /**
+     * @param list<array{stock_id: int, quantity: int}> $movements
+     */
+    protected function subtractStockMovements(array $movements): void
+    {
+        if ($movements === []) {
+            return;
+        }
+
+        DB::transaction(function() use ($movements): void {
+            $stockIds = array_values(array_unique(array_column($movements, 'stock_id')));
+            sort($stockIds);
+
+            $lockedStocks = Stock::query()
+                ->whereKey($stockIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            foreach ($movements as $movement) {
+                $lockedStocks->get($movement['stock_id'])?->updateStockSold($this->getKey(), $movement['quantity']);
+            }
+        }, 3);
+    }
+
+    /**
+     * @return list<array{stock_id: int, quantity: int}>
+     */
+    protected function collectStockMovements(): array
+    {
+        $movements = [];
+
+        $this->getOrderMenus()->each(function($orderMenu) use (&$movements) {
             /** @var null|Menu $menu */
             $menu = Menu::find($orderMenu->menu_id);
             if (!$menu) {
                 return true;
             }
 
-            $menu->getStockByLocation($this->location)->updateStockSold($this->getKey(), $orderMenu->quantity);
+            $movements[] = [
+                'stock_id' => (int)$menu->getStockByLocation($this->location)->getKey(),
+                'quantity' => (int)$orderMenu->quantity,
+            ];
 
             $this->menu_options
                 ->where('order_menu_id', $orderMenu->order_menu_id)
-                ->each(function(OrderMenuOptionValue $orderMenuOption) {
+                ->each(function(OrderMenuOptionValue $orderMenuOption) use (&$movements) {
                     /** @var null|MenuItemOptionValue $menuItemOptionValue */
                     $menuItemOptionValue = MenuItemOptionValue::find($orderMenuOption->menu_option_value_id);
                     if (!$menuItemOptionValue) {
@@ -42,27 +91,28 @@ trait ManagesOrderItems
                         return true;
                     }
 
-                    $menuOptionValue->getStockByLocation($this->location)->updateStockSold(
-                        $this->getKey(), $orderMenuOption->quantity,
-                    );
+                    $movements[] = [
+                        'stock_id' => (int)$menuOptionValue->getStockByLocation($this->location)->getKey(),
+                        'quantity' => (int)$orderMenuOption->quantity,
+                    ];
                 });
         });
 
-        $this->subtractIngredientStock();
+        return array_merge($movements, $this->collectIngredientStockMovements());
     }
 
     /**
-     * Subtract the ingredients used by the order items and options from ingredient stock
+     * @return list<array{stock_id: int, quantity: int}>
      */
-    public function subtractIngredientStock(): void
+    protected function collectIngredientStockMovements(): array
     {
-        IngredientDemand::fromOrder($this)
+        return IngredientDemand::fromOrder($this)
             ->forLocation($this->location)
-            ->each(function(array $item): void {
-                $item['ingredient']->getStockByLocation($this->location)->updateStockSold(
-                    $this->getKey(), $item['quantity'],
-                );
-            });
+            ->map(fn(array $item): array => [
+                'stock_id' => (int)$item['ingredient']->getStockByLocation($this->location)->getKey(),
+                'quantity' => (int)$item['quantity'],
+            ])
+            ->all();
     }
 
     /**

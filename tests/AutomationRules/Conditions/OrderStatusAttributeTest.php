@@ -61,3 +61,17 @@ it('evaluates isTrue correctly for status_name', function($attribute, $value): v
     ['status_name', 'Pending'],
     ['notify_customer', true],
 ]);
+
+it('works with order events only', function(): void {
+    expect((new OrderStatusAttribute)->eventGroups())->toBe(['order']);
+});
+
+it('lists order statuses as value options', function(): void {
+    $status = Status::factory()->create(['status_name' => 'Test Order Status', 'status_for' => 'order']);
+    $reservationStatus = Status::factory()->create(['status_name' => 'Test Reservation Status', 'status_for' => 'reservation']);
+
+    $options = (new OrderStatusAttribute)->getStatusIdOptions();
+
+    expect($options)->toHaveKey($status->getKey(), 'Test Order Status')
+        ->and($options)->not->toHaveKey($reservationStatus->getKey());
+});

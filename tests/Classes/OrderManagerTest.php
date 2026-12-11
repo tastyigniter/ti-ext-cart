@@ -223,6 +223,133 @@ it('saves order', function(): void {
     Event::assertDispatched('igniter.checkout.afterSaveOrder');
 });
 
+it('does not let checkout data set the invoice prefix or date', function(): void {
+    $order = Order::factory()->create(['invoice_prefix' => null, 'invoice_date' => null]);
+
+    $this->manager->saveOrder($order, [
+        'first_name' => 'Test',
+        'last_name' => 'User',
+        'email' => 'test@example.com',
+        'invoice_prefix' => '<script>alert(1)</script>',
+        'invoice_date' => '2020-01-01 00:00:00',
+    ]);
+
+    $order = $order->fresh();
+    expect($order->invoice_prefix)->toBeNull()
+        ->and($order->invoice_date)->toBeNull();
+});
+
+it('does not let checkout data set system managed order columns', function(): void {
+    $order = Order::factory()->create([
+        'status_id' => 1,
+        'processed' => false,
+        'assignee_id' => null,
+        'assignee_group_id' => null,
+        'status_updated_at' => null,
+        'assignee_updated_at' => null,
+    ]);
+
+    $this->manager->saveOrder($order, [
+        'first_name' => 'Test',
+        'last_name' => 'User',
+        'email' => 'test@example.com',
+        'status_id' => 5,
+        'processed' => true,
+        'assignee_id' => 1,
+        'assignee_group_id' => 1,
+        'status_updated_at' => '2020-01-01 00:00:00',
+        'assignee_updated_at' => '2020-01-01 00:00:00',
+    ]);
+
+    $order = $order->fresh();
+    expect($order->first_name)->toBe('Test')
+        ->and($order->status_id)->toBe(1)
+        ->and($order->processed)->toBeFalse()
+        ->and($order->assignee_id)->toBeNull()
+        ->and($order->assignee_group_id)->toBeNull()
+        ->and($order->status_updated_at)->toBeNull()
+        ->and($order->assignee_updated_at)->toBeNull();
+});
+
+it('does not let checkout data link a guest order to another customers saved address', function(): void {
+    $otherAddress = Address::factory()->create(['customer_id' => $this->customer->getKey(), 'address_1' => 'Other Street']);
+    $order = Order::factory()->create(['customer_id' => null, 'address_id' => null]);
+
+    $this->manager->saveOrder($order, [
+        'first_name' => 'Test',
+        'last_name' => 'User',
+        'email' => 'test@example.com',
+        'address_id' => $otherAddress->getKey(),
+    ]);
+
+    expect($order->fresh()->address_id)->toBeNull();
+
+    $this->manager->saveOrder($order, [
+        'first_name' => 'Test',
+        'last_name' => 'User',
+        'email' => 'test@example.com',
+        'address_id' => $otherAddress->getKey(),
+        'address_1' => '123 Main St',
+        'city' => 'Somewhere',
+        'postcode' => '12345',
+        'country_id' => 123,
+    ]);
+
+    $order = $order->fresh();
+    expect($order->address_id)->not->toBeNull()
+        ->and($order->address_id)->not->toBe($otherAddress->getKey())
+        ->and($order->address->address_1)->toBe('123 Main St')
+        ->and($otherAddress->fresh()->address_1)->toBe('Other Street');
+});
+
+it('does not let checkout data set another customers address as the customer default', function(): void {
+    $otherCustomer = Customer::factory()->create();
+    $otherAddress = Address::factory()->create(['customer_id' => $otherCustomer->getKey(), 'address_1' => 'Other Street']);
+    $order = Order::factory()->create(['customer_id' => $this->customer->getKey(), 'address_id' => null]);
+
+    $manager = new OrderManager;
+    $manager->setCustomer($this->customer);
+    $manager->saveOrder($order, [
+        'first_name' => 'Test',
+        'last_name' => 'User',
+        'email' => 'test@example.com',
+        'address_id' => $otherAddress->getKey(),
+        'address_1' => '123 Main St',
+        'city' => 'Somewhere',
+        'postcode' => '12345',
+        'country_id' => 123,
+    ]);
+
+    $order = $order->fresh();
+    $customer = $this->customer->fresh();
+    expect($order->address_id)->not->toBe($otherAddress->getKey())
+        ->and($customer->address_id)->toBe($order->address_id)
+        ->and($order->address->customer_id)->toBe($this->customer->getKey())
+        ->and($otherAddress->fresh()->address_1)->toBe('Other Street');
+});
+
+it('lets extensions protect more order columns from checkout data', function(): void {
+    $original = OrderManager::getProtectedAttributes();
+    OrderManager::protectAttributes(['comment', 'status_id']);
+
+    try {
+        expect(OrderManager::getProtectedAttributes())->toBe([...$original, 'comment']);
+
+        $order = Order::factory()->create(['comment' => 'Original']);
+
+        $this->manager->saveOrder($order, [
+            'first_name' => 'Test',
+            'last_name' => 'User',
+            'email' => 'test@example.com',
+            'comment' => 'Injected',
+        ]);
+
+        expect($order->fresh()->comment)->toBe('Original');
+    } finally {
+        (fn(): array => static::$protectedAttributes = $original)->call(new OrderManager);
+    }
+});
+
 it('processes payment when order total is zero or less', function(): void {
     Event::fake([
         'igniter.checkout.beforePayment',

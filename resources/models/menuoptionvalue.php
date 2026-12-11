@@ -18,6 +18,10 @@ $config['form'] = [
             'type' => 'currency',
             'default' => 0,
         ],
+        'sku' => [
+            'label' => 'lang:igniter.cart::default.menu_options.label_option_sku',
+            'type' => 'text',
+        ],
         'stock_qty' => [
             'label' => 'lang:igniter.cart::default.menus.label_stock_qty',
             'type' => 'stockeditor',

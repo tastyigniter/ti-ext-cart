@@ -3,10 +3,14 @@
 declare(strict_types=1);
 
 use Carbon\Carbon;
+use Igniter\Admin\Models\Status;
 use Igniter\Automation\AutomationException;
 use Igniter\Automation\Models\RuleCondition;
 use Igniter\Cart\AutomationRules\Conditions\OrderAttribute;
+use Igniter\Cart\Classes\OrderTypes;
 use Igniter\Cart\Models\Order;
+use Igniter\Local\Models\Location;
+use Igniter\PayRegister\Models\Payment;
 
 it('returns correct condition details', function(): void {
     $result = (new OrderAttribute)->conditionDetails();
@@ -107,4 +111,28 @@ it('evaluates isTrue correctly', function(): void {
 
     $params = ['order' => $order];
     expect($orderAttribute->isTrue($params))->toBeTrue();
+});
+
+it('works with order events only', function(): void {
+    expect((new OrderAttribute)->eventGroups())->toBe(['order']);
+});
+
+it('lists locations, order statuses, order types and enabled payments as value options', function(): void {
+    $location = Location::factory()->create(['location_name' => 'Test Location', 'location_status' => 1]);
+    $status = Status::factory()->create(['status_name' => 'Test Order Status', 'status_for' => 'order']);
+    $reservationStatus = Status::factory()->create(['status_name' => 'Test Reservation Status', 'status_for' => 'reservation']);
+    $payment = Payment::factory()->create(['code' => 'test_payment', 'name' => 'Test Payment', 'status' => 1]);
+    $disabledPayment = Payment::factory()->create(['code' => 'disabled_payment', 'name' => 'Disabled Payment', 'status' => 0]);
+
+    $condition = new OrderAttribute;
+
+    expect($condition->getLocationIdOptions())->toHaveKey($location->getKey(), 'Test Location')
+        ->and($condition->getStatusIdOptions())->toHaveKey($status->getKey(), 'Test Order Status')
+        ->and($condition->getStatusIdOptions())->not->toHaveKey($reservationStatus->getKey())
+        ->and($condition->getOrderTypeOptions())->toBe(
+            collect(resolve(OrderTypes::class)->listOrderTypes())->pluck('name', 'code')->all(),
+        )
+        ->and($condition->getOrderTypeOptions())->toHaveKeys(['delivery', 'collection'])
+        ->and($condition->getPaymentOptions())->toHaveKey($payment->code, 'Test Payment')
+        ->and($condition->getPaymentOptions())->not->toHaveKey($disabledPayment->code);
 });

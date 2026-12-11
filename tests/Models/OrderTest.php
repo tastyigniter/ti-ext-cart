@@ -22,6 +22,7 @@ use Igniter\Cart\Models\OrderMenu;
 use Igniter\Cart\Models\OrderMenuOptionValue;
 use Igniter\Cart\Models\OrderTotal;
 use Igniter\Cart\Models\Scopes\OrderScope;
+use Igniter\Cart\Models\Stock;
 use Igniter\Local\Models\Concerns\Locationable;
 use Igniter\Local\Models\Location;
 use Igniter\PayRegister\Models\Payment;
@@ -33,6 +34,7 @@ use Igniter\User\Models\Concerns\Assignable;
 use Igniter\User\Models\Concerns\HasCustomer;
 use Igniter\User\Models\Customer;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Mail;
 
 it('returns customer addresses', function(): void {
     $customer = Customer::factory()->hasAddresses(3)->create();
@@ -303,6 +305,16 @@ it('gets mail recipients correctly for customer type', function(): void {
     expect($recipients)->toBe([[$order->email, $order->customer_name]]);
 });
 
+it('returns no mail recipients when a listener vetoes them', function(): void {
+    $order = Order::factory()->create(['email' => 'customer@example.com']);
+    setting()->set(['order_email' => ['customer', 'admin']]);
+
+    Event::listen('igniter.cart.beforeOrderMailRecipients', fn(Order $model, string $type): ?bool => $type === 'customer' ? false : null);
+
+    expect($order->mailGetRecipients('customer'))->toBe([])
+        ->and($order->mailGetRecipients('admin'))->toBe([[setting('site_email'), setting('site_name')]]);
+});
+
 it('gets mail recipients correctly for location type', function(): void {
     $location = Location::factory()->create();
     $order = Order::factory()->for($location)->create();
@@ -458,7 +470,7 @@ it('configures order model correctly', function(): void {
         ->and($order->getTable())->toBe('orders')
         ->and($order->getKeyName())->toBe('order_id')
         ->and($order->getGuarded())->toEqual([
-            'ip_address', 'user_agent', 'hash', 'total_items', 'order_total',
+            'ip_address', 'user_agent', 'hash', 'total_items', 'order_total', 'invoice_prefix', 'invoice_date',
         ])
         ->and($order->getAppends())->toEqual([
             'customer_name', 'order_type_name', 'order_date_time', 'formatted_address', 'status_name',
@@ -495,4 +507,59 @@ it('configures order model correctly', function(): void {
         ->and($order->relation['hasMany']['menu_options'])->toEqual(OrderMenuOptionValue::class)
         ->and($order->relation['hasMany']['totals'])->toEqual(OrderTotal::class)
         ->and($order->getGlobalScopes())->toHaveKey(OrderScope::class);
+});
+
+it('does not mass assign the invoice prefix or date', function(): void {
+    $order = new Order;
+    $order->fill([
+        'first_name' => 'Test',
+        'invoice_prefix' => '<script>alert(1)</script>',
+        'invoice_date' => '2020-01-01 00:00:00',
+    ]);
+
+    expect($order->first_name)->toBe('Test')
+        ->and($order->invoice_prefix)->toBeNull()
+        ->and($order->invoice_date)->toBeNull();
+});
+
+it('processes a payment and subtracts stock only once when two requests mark the same order', function(): void {
+    Mail::fake();
+    Event::fake([OrderPaymentProcessedEvent::class]);
+
+    $order = Order::factory()->create(['processed' => false]);
+    $menu = Menu::factory()->hasAttached($order->location)->create();
+    $stock = Stock::factory()
+        ->for($order->location)
+        ->for($menu, 'stockable')
+        ->create(['quantity' => 5, 'is_tracked' => true]);
+    OrderMenu::create([
+        'order_id' => $order->getKey(),
+        'menu_id' => $menu->getKey(),
+        'quantity' => 1,
+        'price' => 10,
+        'subtotal' => 10,
+    ]);
+
+    // A gateway return and its webhook load the order before either marks it processed.
+    $fromReturn = Order::find($order->getKey());
+    $fromWebhook = Order::find($order->getKey());
+
+    expect($fromReturn->markAsPaymentProcessed())->toBeTrue()
+        ->and($fromWebhook->markAsPaymentProcessed())->toBeTrue()
+        ->and($fromWebhook->processed)->toBeTrue()
+        ->and($stock->fresh()->quantity)->toBe(4)
+        ->and($stock->history()->where('state', Stock::STATE_SOLD)->count())->toBe(1);
+
+    Event::assertDispatchedTimes(OrderPaymentProcessedEvent::class, 1);
+});
+
+it('does not process the payment again when the order is already marked processed', function(): void {
+    Event::fake([OrderBeforePaymentProcessedEvent::class, OrderPaymentProcessedEvent::class]);
+
+    $order = Order::factory()->create(['processed' => true]);
+
+    expect($order->markAsPaymentProcessed())->toBeTrue();
+
+    Event::assertNotDispatched(OrderBeforePaymentProcessedEvent::class);
+    Event::assertNotDispatched(OrderPaymentProcessedEvent::class);
 });

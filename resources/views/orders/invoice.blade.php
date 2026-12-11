@@ -8,7 +8,7 @@
     @else
         {{html(get_favicon())}}
     @endif
-    <title>{!! $model->invoice_number.' - '.lang('igniter.cart::default.orders.text_invoice').' - '.$site_name !!}</title>
+    <title>{{ $model->invoice_number.' - '.lang('igniter.cart::default.orders.text_invoice').' - '.$site_name }}</title>
     @themeStyles
     <style>
         body {

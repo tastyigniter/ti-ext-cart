@@ -370,6 +370,7 @@ return [
         'label_option_enabled' => 'Is Enabled?',
         'label_option_group_name' => 'Name',
         'label_option_price' => 'Price',
+        'label_option_sku' => 'SKU / PLU',
         'label_option_id' => 'Option ID',
         'label_option_display_type' => 'Option Display Type',
         'label_option_default_value' => 'Pre-selected',
@@ -415,6 +416,8 @@ return [
         'column_stock_qty' => 'Stock Qty',
 
         'label_price' => 'Price',
+        'label_sku' => 'SKU / PLU',
+        'help_sku' => 'Unique code used to match this item with external systems such as POS or delivery platforms.',
         'label_category' => 'Category',
         'label_image' => 'Image',
         'label_stock_qty' => 'Stock Quantity',
@@ -533,7 +536,7 @@ return [
         'help_is_tracked' => 'When enabled, ordered menu and/or options quantities are automatically subtracted.',
         'help_low_stock_alert' => 'Enable automated low stock alerts so that you receive emails when the stock quantity falls below or equals the specified threshold.',
 
-        'alert_warning_confirm' => 'Are you sure you want to mark the stock as out of stock? This will update the stock quantity to 0.',
+        'alert_warning_confirm' => 'Mark the selected items as out of stock indefinitely? Stock quantities are kept.',
         'alert_stock_not_tracked' => 'The stock is not tracked for %s, please enable stock tracking from the menu item settings.',
         'alert_marked_as_out_of_stock' => 'The stock has been marked as out of stock.',
 

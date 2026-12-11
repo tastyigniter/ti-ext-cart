@@ -63,6 +63,19 @@ it('loads order invoice page', function(): void {
         ->assertOk();
 });
 
+it('escapes the invoice number in the invoice page title', function(): void {
+    $order = Order::factory()->create();
+    $order->invoice_prefix = '</title><script>alert(1)</script>';
+    $order->invoice_date = now();
+    $order->saveQuietly();
+
+    actingAsSuperUser()
+        ->get(route('igniter.cart.orders', ['slug' => 'invoice/'.$order->getKey()]))
+        ->assertOk()
+        ->assertDontSee('<script>alert(1)</script>', false)
+        ->assertSee('&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;'.$order->getKey(), false);
+});
+
 it('deletes order from list page', function(): void {
     $order = Order::factory()->create();
 

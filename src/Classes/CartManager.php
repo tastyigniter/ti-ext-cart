@@ -258,10 +258,91 @@ class CartManager
         $this->validateMenuItemLocation($menuItem);
     }
 
+    /**
+     * Returns the ids of the option groups hidden by their "Conditional On (Show When)"
+     * values for the given selection, following the same rule as the theme's isVisible().
+     * A group without linked values is always visible. A group with linked values is
+     * visible only when one of them is chosen in a visible group, so a group revealed
+     * by a value in a hidden group, or by its own values, stays hidden.
+     *
+     * @param Collection<int, MenuItemOption> $menuOptions
+     * @param array<int|string, mixed> $selected menu_option_id => ['option_values' => list of ids, list of {id, qty} or keyed by id]
+     * @return list<int>
+     */
+    public function getHiddenMenuOptionIds(Collection $menuOptions, array $selected): array
+    {
+        $menuOptions = $menuOptions->keyBy('menu_option_id');
+
+        $chosenValueIds = $menuOptions->map(function(MenuItemOption $menuOption) use ($selected): array {
+            $selectedOption = $selected[$menuOption->getKey()] ?? [];
+            $optionValues = is_array($selectedOption) ? ($selectedOption['option_values'] ?? []) : [];
+
+            return array_values(array_intersect(
+                $this->getChosenOptionValueIds($optionValues),
+                $menuOption->menu_option_values->pluck('menu_option_value_id')->map(fn($id): int => (int)$id)->all(),
+            ));
+        });
+
+        $linkedValueIds = $menuOptions->map(fn(MenuItemOption $menuOption): array => array_map(
+            intval(...), (array)$menuOption->linked_option_value_ids,
+        ));
+
+        $visibleIds = $linkedValueIds->filter(fn(array $ids): bool => $ids === [])->keys()->all();
+
+        do {
+            $chosenInVisible = $chosenValueIds->only($visibleIds)->flatten()->all();
+
+            $revealedIds = $linkedValueIds
+                ->except($visibleIds)
+                ->filter(fn(array $ids): bool => array_intersect($ids, $chosenInVisible) !== [])
+                ->keys()->all();
+
+            $visibleIds = array_merge($visibleIds, $revealedIds);
+        } while ($revealedIds !== []);
+
+        return $menuOptions->keys()
+            ->reject(fn($id): bool => in_array($id, $visibleIds))
+            ->map(fn($id): int => (int)$id)
+            ->values()->all();
+    }
+
+    /**
+     * Accepts a list of ids, a list of {id, qty} or values keyed by id,
+     * and returns the chosen ids. A value with a qty below 1 is not chosen.
+     *
+     * @return list<int>
+     */
+    protected function getChosenOptionValueIds(mixed $optionValues): array
+    {
+        if (!is_array($optionValues)) {
+            $optionValues = [$optionValues];
+        }
+
+        $ids = [];
+        foreach ($optionValues as $key => $value) {
+            if (is_array($value)) {
+                $id = $value['id'] ?? $key;
+                $qty = (int)($value['qty'] ?? 1);
+            } else {
+                $id = $value === true ? $key : $value;
+                $qty = 1;
+            }
+
+            if (is_numeric($id) && $qty > 0) {
+                $ids[] = (int)$id;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
     protected function prepareCartMenuItemOptions(Collection $menuOptions, array $selected)
     {
+        $hiddenMenuOptionIds = $this->getHiddenMenuOptionIds($menuOptions, $selected);
+
         $selected = collect($selected);
-        $menuOptions = $menuOptions->keyBy('menu_option_id')->sortBy('priority');
+        $menuOptions = $menuOptions->keyBy('menu_option_id')->sortBy('priority')
+            ->reject(fn(MenuItemOption $menuOption): bool => in_array($menuOption->getKey(), $hiddenMenuOptionIds));
 
         return $menuOptions->map(function(MenuItemOption $menuOption) use ($selected): array|false {
             $selectedOption = $selected->get($menuOption->getKey());
@@ -659,7 +740,7 @@ class CartManager
 
     protected function prepareCartItemOptionsFromOrderMenu($menuModel, $optionValues, &$notes)
     {
-        $options = [];
+        $cartOptions = [];
         foreach ($optionValues as $optionKey => $cartOption) {
             $cartOption = $cartOption instanceof Arrayable ? $cartOption->toArray() : (array)$cartOption;
             $menuOptionId = $cartOption['id'] ?? (is_numeric($optionKey) ? (int)$optionKey : null);
@@ -667,9 +748,29 @@ class CartManager
                 continue;
             }
 
+            $cartOption['values'] = collect($cartOption['values'] ?? [])
+                ->map(fn($cartOptionValue): array => $cartOptionValue instanceof Arrayable ? $cartOptionValue->toArray() : (array)$cartOptionValue)
+                ->all();
+
+            $cartOptions[] = [$menuOption, $cartOption];
+        }
+
+        // Drop choices for groups hidden by their "Conditional On" values given this order's selections.
+        $hiddenMenuOptionIds = $this->getHiddenMenuOptionIds($menuModel->menu_options, collect($cartOptions)
+            ->mapWithKeys(fn(array $item): array => [$item[0]->getKey() => ['option_values' => $item[1]['values']]])
+            ->all(),
+        );
+
+        $options = [];
+        foreach ($cartOptions as [$menuOption, $cartOption]) {
+            if (in_array($menuOption->getKey(), $hiddenMenuOptionIds)) {
+                continue;
+            }
+
+            $menuOptionId = $menuOption->getKey();
+
             try {
-                $cartOptionValues = collect($cartOption['values'] ?? [])
-                    ->map(fn($cartOptionValue): array => $cartOptionValue instanceof Arrayable ? $cartOptionValue->toArray() : (array)$cartOptionValue);
+                $cartOptionValues = collect($cartOption['values']);
 
                 $this->validateMenuItemOption($menuOption, $cartOptionValues->all());
 

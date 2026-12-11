@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Collection;
  * @property int $option_value_id
  * @property int $option_id
  * @property string $name
+ * @property string|null $sku
  * @property float|null $price
  * @property int $priority
  * @property int|null $menu_option_value_id
@@ -54,7 +55,7 @@ class MenuOptionValue extends Model
      */
     protected $primaryKey = 'option_value_id';
 
-    protected $fillable = ['option_id', 'name', 'price', 'ingredients', 'priority'];
+    protected $fillable = ['option_id', 'name', 'sku', 'price', 'ingredients', 'priority'];
 
     protected $casts = [
         'option_value_id' => 'integer',
@@ -81,6 +82,7 @@ class MenuOptionValue extends Model
         ['option_id', 'igniter.cart::default.menu_options.label_option_id', 'required|integer'],
         ['name', 'igniter.cart::default.menu_options.label_option_name', 'required|string|min:2|max:255'],
         ['price', 'igniter.cart::default.menu_options.label_option_price', 'required|currency|min:0'],
+        ['sku', 'igniter.cart::default.menu_options.label_option_sku', 'nullable|string|max:64'],
         ['ingredients.*', 'igniter.cart::default.menus.label_ingredients', 'integer'],
     ];
 

@@ -194,24 +194,6 @@ $config['form']['tabs'] = [
             'default' => 0,
             'cssClass' => 'flex-width',
         ],
-        'categories' => [
-            'label' => 'lang:igniter.cart::default.menus.label_category',
-            'type' => 'relation',
-            'span' => 'left',
-        ],
-        'menu_status' => [
-            'label' => 'lang:igniter::admin.label_status',
-            'type' => 'switch',
-            'default' => 1,
-            'span' => 'right',
-        ],
-        'mealtimes' => [
-            'label' => 'lang:igniter.cart::default.menus.label_mealtime',
-            'type' => 'relation',
-            'span' => 'left',
-            'nameFrom' => 'mealtime_name',
-            'comment' => 'lang:igniter.cart::default.menus.help_mealtime',
-        ],
         'locations' => [
             'label' => 'lang:igniter::admin.label_location',
             'type' => 'relation',
@@ -220,12 +202,30 @@ $config['form']['tabs'] = [
             'nameFrom' => 'location_name',
             'scope' => 'isEnabled',
         ],
+        'categories' => [
+            'label' => 'lang:igniter.cart::default.menus.label_category',
+            'type' => 'relation',
+            'span' => 'left',
+        ],
+        'mealtimes' => [
+            'label' => 'lang:igniter.cart::default.menus.label_mealtime',
+            'type' => 'relation',
+            'span' => 'left',
+            'nameFrom' => 'mealtime_name',
+            'comment' => 'lang:igniter.cart::default.menus.help_mealtime',
+        ],
         'minimum_qty' => [
             'label' => 'lang:igniter.cart::default.menus.label_minimum_qty',
             'type' => 'number',
             'span' => 'left',
             'default' => 1,
             'comment' => 'lang:igniter.cart::default.menus.help_minimum_qty',
+        ],
+        'sku' => [
+            'label' => 'lang:igniter.cart::default.menus.label_sku',
+            'type' => 'text',
+            'span' => 'left',
+            'comment' => 'lang:igniter.cart::default.menus.help_sku',
         ],
         'stock_qty' => [
             'label' => 'lang:igniter.cart::default.menus.label_stock_qty',
@@ -242,6 +242,20 @@ $config['form']['tabs'] = [
             'comment' => 'lang:igniter.cart::default.menus.help_order_restriction',
             'options' => [Location::class, 'getOrderTypeOptions'],
         ],
+        'menu_status' => [
+            'label' => 'lang:igniter::admin.label_status',
+            'type' => 'switch',
+            'default' => 1,
+            'span' => 'right',
+        ],
+        'menu_description' => [
+            'label' => 'lang:igniter::admin.label_description',
+            'type' => 'textarea',
+            'span' => 'left',
+            'attributes' => [
+                'rows' => 5,
+            ],
+        ],
         'thumb' => [
             'label' => 'lang:igniter.cart::default.menus.label_image',
             'type' => 'mediafinder',
@@ -249,13 +263,6 @@ $config['form']['tabs'] = [
             'span' => 'right',
             'context' => ['edit', 'preview'],
             'useAttachment' => true,
-        ],
-        'menu_description' => [
-            'label' => 'lang:igniter::admin.label_description',
-            'type' => 'textarea',
-            'attributes' => [
-                'rows' => 5,
-            ],
         ],
         'ingredient_usage' => [
             'label' => 'lang:igniter.cart::default.menus.label_ingredients',
