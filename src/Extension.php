@@ -395,6 +395,12 @@ class Extension extends BaseExtension
         })->name('cart-clear-expired-stock-overrides')
             ->withoutOverlapping(5)
             ->everyFiveMinutes();
+
+        $schedule->call(function(): void {
+            Order::releaseExpiredStockReservations((int)config('igniter-cart.stockReservationTimeout', 60));
+        })->name('cart-release-expired-stock-reservations')
+            ->withoutOverlapping(5)
+            ->everyFiveMinutes();
     }
 
     protected function bindCartEvents()
@@ -440,6 +446,10 @@ class Extension extends BaseExtension
 
         Event::listen('admin.order.beforePaymentProcessed', function(Order $model): void {
             $model->subtractStock();
+        });
+
+        Event::listen('admin.order.canceled', function(Order $model): void {
+            $model->releaseStockReservation();
         });
 
         Event::listen('igniter.cart.orderStatusAdded', function(Order $model, $statusHistory): void {

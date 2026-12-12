@@ -261,6 +261,10 @@ class OrderManager
         DB::transaction(function() use ($order): void {
             if ($order->exists) {
                 Order::whereKey($order->getKey())->lockForUpdate()->first();
+
+                // The order lines may change, so give back any stock held for the previous attempt.
+                // It is reserved again when the customer proceeds to payment.
+                $order->releaseStockReservation();
             }
 
             $order->saveQuietly();
@@ -275,6 +279,10 @@ class OrderManager
 
     public function processPayment($order, array $data)
     {
+        // Hold the stock before anything is charged or redeemed, so staged checkouts
+        // (e.g. offsite gateways paid later) cannot oversell low stock items.
+        $order->reserveStock();
+
         Event::dispatch('igniter.checkout.beforePayment', [$order, $data]);
 
         if (!strlen((string)$order->payment) && $order->order_total <= 0) {
