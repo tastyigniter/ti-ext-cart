@@ -161,6 +161,17 @@ it('rejects the reservation when the stock has an out of stock override', functi
     expect(fn() => $order->reserveStock())->toThrow(ApplicationException::class);
 });
 
+it('does not reserve stock when the order was processed by another request', function(): void {
+    $order = ($this->createOrder)();
+    // Another request marks the order processed after this copy of it was loaded.
+    Order::query()->whereKey($order->getKey())->update(['processed' => true]);
+
+    $order->reserveStock();
+
+    expect($this->stock->fresh()->quantity)->toBe(1)
+        ->and($order->hasStockReservation())->toBeFalse();
+});
+
 it('does not limit orders for untracked stock', function(): void {
     $this->stock->is_tracked = false;
     $this->stock->saveQuietly();
@@ -190,6 +201,10 @@ it('releases reserved stock and its history', function(): void {
         ->and($order->hasStockReservation())->toBeFalse()
         ->and($order->releaseStockReservation())->toBeFalse()
         ->and($this->stock->fresh()->quantity)->toBe(1);
+});
+
+it('does not release stock for an order that is not saved', function(): void {
+    expect((new Order)->releaseStockReservation())->toBeFalse();
 });
 
 it('does not release stock once the order is paid', function(): void {
