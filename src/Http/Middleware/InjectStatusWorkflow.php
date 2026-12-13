@@ -25,10 +25,9 @@ class InjectStatusWorkflow
             $content = $response->getContent();
             $insertPos = strripos((string)$content, '</body>');
             if ($insertPos !== false) {
-                $content = substr((string)$content, 0, $insertPos);
-                $content .= $this->renderOrderWorkflowView();
-                $content .= substr($content, $insertPos);
-                $response->setContent($content);
+                $response->setContent(substr((string)$content, 0, $insertPos)
+                    .$this->renderOrderWorkflowView()
+                    .substr((string)$content, $insertPos));
             }
         }
 

@@ -16,7 +16,11 @@ it('injects status workflow modal into response when conditions are met', functi
 
     $response->assertOk();
 
-    expect($response->getContent())->toContain('data-control="status-workflow"');
+    $content = $response->getContent();
+    expect($content)->toContain('data-control="status-workflow"')
+        ->and(substr_count($content, 'data-control="status-workflow"'))->toBe(1)
+        ->and(substr_count($content, '<html'))->toBe(1)
+        ->and(rtrim($content))->toEndWith('</html>');
 });
 
 it('does not inject status workflow modal when conditions are not met', function(): void {
