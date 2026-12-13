@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Igniter\Admin\Models\Status;
+use Igniter\Admin\Models\StatusHistory;
 use Igniter\Automation\AutomationException;
 use Igniter\Automation\Models\RuleCondition;
 use Igniter\Cart\AutomationRules\Conditions\OrderStatusAttribute;
@@ -61,6 +62,20 @@ it('evaluates isTrue correctly for status_name', function($attribute, $value): v
     ['status_name', 'Pending'],
     ['notify_customer', true],
 ]);
+
+it('reads notify customer from the status history entry', function(bool $notify): void {
+    $status = Status::factory()->create(['notify_customer' => !$notify]);
+    $history = StatusHistory::create(['status_id' => $status->getKey(), 'notify' => $notify]);
+
+    $orderStatusAttribute = new OrderStatusAttribute(new RuleCondition([
+        'options' => [
+            ['attribute' => 'notify_customer', 'operator' => 'is', 'value' => '1'],
+        ],
+    ]));
+
+    $params = ['status' => $history];
+    expect($orderStatusAttribute->isTrue($params))->toBe($notify);
+})->with([true, false]);
 
 it('works with order events only', function(): void {
     expect((new OrderStatusAttribute)->eventGroups())->toBe(['order']);
