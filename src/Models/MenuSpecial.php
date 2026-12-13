@@ -47,6 +47,7 @@ class MenuSpecial extends Model
         'end_date', 'special_price', 'type',
         'validity', 'recurring_every',
         'recurring_from', 'recurring_to',
+        'special_status',
     ];
 
     protected $casts = [
