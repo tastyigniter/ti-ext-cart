@@ -298,3 +298,35 @@ it('scopes stock by assigned locations when finding stock for actions', function
 
     expect($stock->fresh()->out_of_stock_type)->toBe(Stock::OOS_INDEFINITELY);
 });
+
+it('searches inventory by id, type or quantity', function(string $field): void {
+    $stock = Stock::factory()
+        ->for(Menu::factory(), 'stockable')
+        ->create([
+            'quantity' => 98761,
+            'is_tracked' => true,
+        ]);
+    $otherStock = Stock::factory()
+        ->for(Menu::factory(), 'stockable')
+        ->create([
+            'stockable_type' => 'ingredients',
+            'quantity' => 5,
+            'is_tracked' => true,
+        ]);
+
+    $term = match ($field) {
+        'id' => (string)$stock->getKey(),
+        'type' => 'menus',
+        'quantity' => '98761',
+    };
+
+    actingAsSuperUser();
+    $controller = resolve(Inventory::class);
+    $list = $controller->asExtension('ListController')->makeList();
+    $list->setSearchTerm($term);
+    $list->prepareVars();
+
+    $ids = collect($list->vars['records']->items())->pluck('id');
+    expect($ids)->toContain($stock->getKey())
+        ->and($ids)->not->toContain($otherStock->getKey());
+})->with(['id', 'type', 'quantity']);
