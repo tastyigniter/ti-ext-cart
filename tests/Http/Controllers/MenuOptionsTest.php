@@ -60,6 +60,32 @@ it('updates menu option', function(): void {
     expect(MenuOption::find($menuOption->getKey()))->option_name->toBe('Updated MenuOption');
 });
 
+it('creates menu option with a new value row', function(): void {
+    actingAsSuperUser()
+        ->post(route('igniter.cart.menu_options', ['slug' => 'create']), [
+            'MenuOption' => [
+                'option_name' => 'Created MenuOption',
+                'display_type' => 'radio',
+                'values' => [
+                    [
+                        'option_value_id' => '',
+                        'option_id' => '',
+                        'name' => 'New Value',
+                        'price' => '1.50',
+                        'priority' => '0',
+                    ],
+                ],
+            ],
+        ], [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-IGNITER-REQUEST-HANDLER' => 'onSave',
+        ]);
+
+    $menuOption = MenuOption::firstWhere('option_name', 'Created MenuOption');
+    expect($menuOption)->not->toBeNull()
+        ->and($menuOption->option_values()->pluck('name')->all())->toBe(['New Value']);
+});
+
 it('deletes menu option', function(): void {
     $menuOption = MenuOption::factory()->create();
 

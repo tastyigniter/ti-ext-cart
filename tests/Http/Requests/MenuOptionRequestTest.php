@@ -54,7 +54,7 @@ it('returns correct validation rules', function(): void {
         ->and($rules['update_menu_prices'])->toContain('nullable', 'boolean')
         ->and($rules['values'])->toContain('required', 'array')
         ->and($rules['values.*.option_value_id'])->toContain('nullable', 'integer')
-        ->and($rules['values.*.option_id'])->toContain('integer')
+        ->and($rules['values.*.option_id'])->toContain('nullable', 'integer')
         ->and($rules['values.*.name'])->toContain('string')
         ->and($rules['values.*.price'])->toContain('nullable', 'currency')
         ->and($rules['values.*.ingredients'])->toContain('nullable', 'array')

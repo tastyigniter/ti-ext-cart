@@ -38,7 +38,7 @@ class MenuOptionRequest extends FormRequest
             'update_menu_prices' => ['nullable', 'boolean'],
             'values' => ['required', 'array'],
             'values.*.option_value_id' => ['nullable', 'integer'],
-            'values.*.option_id' => ['integer'],
+            'values.*.option_id' => ['nullable', 'integer'],
             'values.*.name' => ['string'],
             'values.*.price' => ['nullable', 'currency'],
             'values.*.ingredients' => ['nullable', 'array'],
