@@ -7,9 +7,20 @@ namespace Igniter\Cart\Tests\Http\Controllers;
 use Igniter\Cart\Models\Ingredient;
 use Igniter\Cart\Models\Stock;
 use Igniter\Local\Models\Location;
+use Igniter\User\Models\User;
+use Igniter\User\Models\UserRole;
 
 it('loads ingredients page', function(): void {
     actingAsSuperUser()
+        ->get(route('igniter.cart.ingredients'))
+        ->assertOk();
+});
+
+it('lets staff with the ingredients permission open the ingredients page', function(): void {
+    $role = UserRole::factory()->create(['permissions' => ['Admin.Allergens' => 1]]);
+    $user = User::factory()->create(['user_role_id' => $role->getKey(), 'super_user' => false]);
+
+    $this->actingAs($user, 'igniter-admin')
         ->get(route('igniter.cart.ingredients'))
         ->assertOk();
 });

@@ -42,7 +42,7 @@ $config['list']['toolbar'] = [
                     'label' => 'lang:igniter.cart::default.ingredients.text_ingredients',
                     'class' => 'dropdown-item',
                     'href' => 'ingredients',
-                    'permission' => 'Admin.Ingredients',
+                    'permission' => 'Admin.Allergens',
                 ],
             ],
         ],
