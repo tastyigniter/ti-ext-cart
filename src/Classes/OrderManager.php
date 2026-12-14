@@ -20,6 +20,7 @@ use Igniter\User\Models\Address;
 use Igniter\User\Models\Customer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Request;
@@ -278,6 +279,22 @@ class OrderManager
     }
 
     public function processPayment($order, array $data)
+    {
+        // The same order can be confirmed from two tabs at once: the second waits for the first
+        // and then finds the order processed, so it is not charged or recorded twice.
+        return Cache::lock('igniter-cart-process-payment-'.$order->getKey(), 60)
+            ->block(30, function() use ($order, $data) {
+                if (Order::query()->whereKey($order->getKey())->value('processed')) {
+                    $order->processed = true;
+
+                    return true;
+                }
+
+                return $this->processUnprocessedPayment($order, $data);
+            });
+    }
+
+    protected function processUnprocessedPayment($order, array $data)
     {
         // Hold the stock before anything is charged or redeemed, so staged checkouts
         // (e.g. offsite gateways paid later) cannot oversell low stock items.

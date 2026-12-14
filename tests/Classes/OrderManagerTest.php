@@ -368,6 +368,41 @@ it('processes payment when order total is zero or less', function(): void {
     Event::assertDispatched('admin.order.paymentProcessed');
 });
 
+it('records the status once when a payment-less order is confirmed twice', function(): void {
+    $order = Order::factory()->create([
+        'payment' => '',
+        'order_total' => 0,
+        'processed' => false,
+    ]);
+
+    // The second tab holds its own copy of the order, loaded before the first one finished
+    $otherTab = Order::find($order->getKey());
+
+    expect($this->manager->processPayment($order, []))->toBeTrue()
+        ->and($this->manager->processPayment($otherTab, []))->toBeTrue()
+        ->and($order->status_history()->where('status_id', setting('default_order_status'))->count())->toBe(1)
+        ->and($order->fresh()->processed)->toBeTrue();
+});
+
+it('takes the payment once when a paid order is confirmed twice', function(): void {
+    Event::fake(['igniter.checkout.beforePayment']);
+    $payment = Payment::firstWhere('code', 'cod');
+    $order = Order::factory()->create([
+        'payment' => $payment->code,
+        'processed' => false,
+    ]);
+
+    // The second tab holds its own copy of the order, loaded before the first one finished
+    $otherTab = Order::find($order->getKey());
+
+    $this->manager->processPayment($order, []);
+
+    expect($this->manager->processPayment($otherTab, []))->toBeTrue()
+        ->and($otherTab->processed)->toBeTrue();
+    // The payment method ran for the first confirmation only
+    Event::assertDispatchedTimes('igniter.checkout.beforePayment', 1);
+});
+
 it('processes payment throws exception when payment is invalid', function(): void {
     Event::fake([
         'igniter.checkout.beforePayment',
