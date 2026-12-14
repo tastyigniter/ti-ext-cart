@@ -671,7 +671,9 @@ class CartManager
 
         // Validate stock for each selected option value
         collect($selectedValues)->each(function($selectedValue) use ($menuOption): void {
-            if (!is_numeric($selectedId = array_get($selectedValue, 'id'))) {
+            // The item dialog posts plain value ids; the cart stores {id, qty} entries
+            $selectedId = is_array($selectedValue) ? array_get($selectedValue, 'id') : $selectedValue;
+            if (!is_numeric($selectedId)) {
                 return;
             }
 
