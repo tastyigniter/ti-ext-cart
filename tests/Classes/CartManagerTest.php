@@ -787,3 +787,19 @@ it('restores cart with order menu items', function(): void {
             $menuOption2->max_selected,
         ));
 });
+
+it('names a dish no longer sold when restoring an order', function(): void {
+    $order = Order::factory()->create();
+    $order->menus()->create([
+        'menu_id' => 999999,
+        'name' => 'Removed dish',
+        'quantity' => 1,
+        'price' => 10,
+        'subtotal' => 10,
+        'option_values' => [],
+    ]);
+
+    $notes = $this->manager->restoreWithOrderMenus($order->getOrderMenus());
+
+    expect($notes)->toBe([sprintf(lang('igniter.cart::default.alert_menu_not_found'), 'Removed dish')]);
+});

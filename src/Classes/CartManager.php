@@ -723,9 +723,10 @@ class CartManager
 
         foreach ($orderMenuItems as $orderMenu) {
             try {
-                throw_unless($orderMenu->menu, new ApplicationException(
+                throw_unless($orderMenu->menu, new ApplicationException(sprintf(
                     lang('igniter.cart::default.alert_menu_not_found'),
-                ));
+                    $orderMenu->name,
+                )));
 
                 $this->validateCartMenuItem($orderMenu->menu, $orderMenu->quantity);
 
