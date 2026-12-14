@@ -159,7 +159,8 @@ class OrderPerTimeslotLimitReached
 
                 $currentCount = $this->calculateTotalOrders($limitType, $context, $orderLimit);
 
-                $exceedsLimit = $currentCount >= $maxAllowed;
+                // The count includes the order being placed, so it may reach the limit but not pass it
+                $exceedsLimit = $currentCount > $maxAllowed;
             });
 
         return $exceedsLimit;
@@ -183,7 +184,8 @@ class OrderPerTimeslotLimitReached
             $existingCovers = $this->sumCategoryCovers($context->ordersInSlot, $orderLimit);
             $newCovers = $this->sumCategoryCovers(collect($context->additionalMenuItems), $orderLimit);
 
-            return $existingCovers + $newCovers;
+            // Listing a slot (no cart items yet) counts one cover, as an order counts itself below
+            return $existingCovers + max($newCovers, 1);
         }
 
         return $context->ordersInSlot->count() + 1;

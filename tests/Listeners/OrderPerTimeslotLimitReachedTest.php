@@ -215,6 +215,55 @@ it('exceeds period order limits for category type', function(): void {
     expect($result)->toBeFalse();
 });
 
+it('takes orders up to the period limit', function(string $maxType, int $existing, ?bool $expected): void {
+    $location = Location::factory()->create();
+    LocationFacade::setCurrent($location);
+    $menu = Menu::factory()->has(Category::factory(), 'categories')->create();
+    $cartItem = new CartItem($menu->getKey(), $menu->menu_name, $menu->menu_price, []);
+    $cartItem->setQuantity(1);
+    Order::factory()->count($existing)->create([
+        'location_id' => $location->getKey(),
+        'status_id' => setting('default_order_status'),
+        'order_date' => '2023-01-02',
+        'order_time' => '12:00:00',
+        'order_type' => Location::DELIVERY,
+    ])->each(fn($order) => $order->addOrderMenus([$cartItem]));
+    $location->settings()->create([
+        'item' => Location::DELIVERY,
+        'data' => ['time_interval' => '90'],
+    ]);
+    $location->settings()->create([
+        'item' => 'checkout',
+        'data' => [
+            'limit_orders' => 2,
+            'limit_orders_period' => [
+                [
+                    'day_of_week' => ['0', '1', '2', '3', '4', '5', '6'],
+                    'start_time' => '12:00',
+                    'end_time' => '13:00',
+                    'max_type' => $maxType,
+                    'max_count' => '3',
+                    'order_type' => [Location::DELIVERY],
+                    'categories' => $menu->categories->pluck('category_id')->toArray(),
+                    'status' => '1',
+                ],
+            ],
+        ],
+    ]);
+
+    $workingSchedule = new WorkingSchedule('UTC', [1, 1]);
+    $workingSchedule->setType(Location::DELIVERY);
+
+    $result = (new OrderPerTimeslotLimitReached)->validateTimeslot($workingSchedule, new DateTimeImmutable('2023-01-02 12:00:00'));
+
+    expect($result)->toBe($expected);
+})->with([
+    'orders, room for the last one' => ['order', 2, null],
+    'orders, full' => ['order', 3, false],
+    'covers, room for the last one' => ['category', 2, null],
+    'covers, full' => ['category', 3, false],
+]);
+
 it('does not exceed max period order limits when no matching limit is found', function(): void {
     $location = Location::factory()->create();
     LocationFacade::setCurrent($location);
