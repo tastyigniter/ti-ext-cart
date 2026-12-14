@@ -102,7 +102,8 @@ class OrderPerTimeslotLimitReached
             'orderLimits' => collect($location->getSettings('checkout.limit_orders_period') ?? []),
             'orderType' => $orderType,
             'slotStart' => $slotStart,
-            'dayOfWeek' => $timeslot->format('w'),
+            // Limits store their days as WorkingHour::$weekDays keys, where Monday is 0
+            'dayOfWeek' => (int)$timeslot->format('N') - 1,
             'ordersInSlot' => $ordersInTimeslot,
             'additionalMenuItems' => $additionalMenuItems,
         ];

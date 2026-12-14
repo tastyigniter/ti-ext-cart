@@ -127,7 +127,7 @@ it('exceeds period order limits for order type', function(string $orderType): vo
             'limit_orders' => 2,
             'limit_orders_period' => [
                 [
-                    'day_of_week' => ['0', '1'],
+                    'day_of_week' => ['0', '1', '6'],
                     'start_time' => '12:00',
                     'end_time' => '13:00',
                     'max_type' => 'order',
@@ -192,7 +192,7 @@ it('exceeds period order limits for category type', function(): void {
             'limit_orders' => 2,
             'limit_orders_period' => [
                 [
-                    'day_of_week' => ['0', '1'],
+                    'day_of_week' => ['0', '1', '6'],
                     'start_time' => '12:00',
                     'end_time' => '13:00',
                     'max_type' => 'category',
@@ -264,6 +264,49 @@ it('takes orders up to the period limit', function(string $maxType, int $existin
     'covers, full' => ['category', 3, false],
 ]);
 
+it('applies a period limit on its own weekday', function(string $date, ?bool $expected): void {
+    $location = Location::factory()->create();
+    LocationFacade::setCurrent($location);
+    Order::factory()->create([
+        'location_id' => $location->getKey(),
+        'status_id' => setting('default_order_status'),
+        'order_date' => $date,
+        'order_time' => '12:00:00',
+        'order_type' => Location::DELIVERY,
+    ]);
+    $location->settings()->create([
+        'item' => Location::DELIVERY,
+        'data' => ['time_interval' => '90'],
+    ]);
+    $location->settings()->create([
+        'item' => 'checkout',
+        'data' => [
+            'limit_orders' => 2,
+            'limit_orders_period' => [
+                [
+                    'day_of_week' => ['1'], // Tuesday
+                    'start_time' => '12:00',
+                    'end_time' => '13:00',
+                    'max_type' => 'order',
+                    'max_count' => '1',
+                    'order_type' => [Location::DELIVERY],
+                    'status' => '1',
+                ],
+            ],
+        ],
+    ]);
+
+    $workingSchedule = new WorkingSchedule('UTC', [1, 1]);
+    $workingSchedule->setType(Location::DELIVERY);
+
+    $result = (new OrderPerTimeslotLimitReached)->validateTimeslot($workingSchedule, new DateTimeImmutable($date.' 12:00:00'));
+
+    expect($result)->toBe($expected);
+})->with([
+    'Tuesday' => ['2023-01-03', false],
+    'Wednesday' => ['2023-01-04', null],
+]);
+
 it('does not exceed max period order limits when no matching limit is found', function(): void {
     $location = Location::factory()->create();
     LocationFacade::setCurrent($location);
@@ -277,7 +320,7 @@ it('does not exceed max period order limits when no matching limit is found', fu
             'limit_orders' => 2,
             'limit_orders_period' => [
                 [
-                    'day_of_week' => ['0', '1'],
+                    'day_of_week' => ['0', '1', '6'],
                     'start_time' => '12:00',
                     'end_time' => '13:00',
                     'max_type' => 'order',
