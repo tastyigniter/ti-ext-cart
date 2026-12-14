@@ -6,6 +6,7 @@ namespace Igniter\Cart\Tests\Listeners;
 
 use DateTime;
 use DateTimeImmutable;
+use Igniter\Cart\Cart;
 use Igniter\Cart\CartItem;
 use Igniter\Cart\Listeners\OrderPerTimeslotLimitReached;
 use Igniter\Cart\Models\Category;
@@ -351,3 +352,48 @@ it('does not exceed max period order limits when no matching limit is found', fu
 
     expect($result)->toBeNull();
 });
+
+it('counts the cart against a category limit and takes a refused item back out', function(int $quantity, bool $refused): void {
+    $this->travelTo('2023-01-02 12:00:00');
+    $location = Location::factory()->create();
+    LocationFacade::setCurrent($location);
+    $menu = Menu::factory()->has(Category::factory(), 'categories')->create(['menu_price' => 5]);
+    $location->settings()->create([
+        'item' => Location::DELIVERY,
+        'data' => ['time_interval' => '15'],
+    ]);
+    $location->settings()->create([
+        'item' => 'checkout',
+        'data' => [
+            'limit_orders' => 2,
+            'limit_orders_period' => [
+                [
+                    'day_of_week' => ['0', '1', '2', '3', '4', '5', '6'],
+                    'start_time' => '00:00',
+                    'end_time' => '23:59',
+                    'max_type' => 'category',
+                    'max_count' => '3',
+                    'order_type' => [Location::DELIVERY],
+                    'categories' => $menu->categories->pluck('category_id')->toArray(),
+                    'status' => '1',
+                ],
+            ],
+        ],
+    ]);
+    LocationFacade::shouldReceive('current')->andReturn($location);
+    LocationFacade::shouldReceive('orderType')->andReturn(Location::DELIVERY);
+    LocationFacade::shouldReceive('orderDateTime')->andReturn(now());
+    LocationFacade::shouldReceive('getId')->andReturn($location->getKey());
+    // The extension subscribes the listener to the cart's events
+    $cart = resolve(Cart::class);
+
+    $attempt = fn() => $cart->add($menu, $quantity);
+
+    $refused
+        ? expect($attempt)->toThrow(ApplicationException::class, lang('igniter.cart::default.checkout.alert_maximum_category_reached'))
+        : expect($attempt)->not->toThrow(ApplicationException::class);
+    expect($cart->count())->toBe($refused ? 0 : $quantity);
+})->with([
+    'within the limit' => [3, false],
+    'past the limit' => [4, true],
+]);
