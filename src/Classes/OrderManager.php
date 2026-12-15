@@ -208,15 +208,19 @@ class OrderManager
             throw new ApplicationException(lang('igniter.local::default.alert_missing_street_address'));
         }
 
+        // Read the chosen area first: moving the position forgets it, and the area worked out
+        // afterwards comes from the new position, so it would always match.
+        $previousAreaId = $this->location->getAreaId();
+
         $this->location->updateUserPosition($userLocation);
 
         if (!($area = $this->location->current()->searchDeliveryArea($userLocation->getCoordinates())) instanceof LocationArea) {
             throw new ApplicationException(lang('igniter.cart::default.checkout.error_covered_area'));
         }
 
-        if (!$this->location->isCurrentAreaId($area->area_id)) {
-            $this->location->setCoveredArea(new CoveredArea($area));
+        $this->location->setCoveredArea(new CoveredArea($area));
 
+        if ($previousAreaId != $area->area_id) {
             throw new ApplicationException(lang('igniter.cart::default.checkout.alert_delivery_area_changed'));
         }
     }

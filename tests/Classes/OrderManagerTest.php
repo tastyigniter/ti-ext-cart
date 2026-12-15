@@ -161,6 +161,7 @@ it('validateDeliveryAddress throws exception when delivery area is not covered',
     $userLocation->shouldReceive('getStreetName')->andReturn('Main St');
     $userLocation->shouldReceive('getCoordinates')->andReturn(new Coordinates(0, 0));
     Geocoder::shouldReceive('geocode')->andReturn(collect([$userLocation]));
+    $location->shouldReceive('getAreaId')->andReturn(1);
     $location->shouldReceive('updateUserPosition')->once();
     $location->shouldReceive('current->searchDeliveryArea')->andReturn(null);
     $this->manager->setLocation($location);
@@ -169,8 +170,8 @@ it('validateDeliveryAddress throws exception when delivery area is not covered',
         ->toThrow(ApplicationException::class, lang('igniter.cart::default.checkout.error_covered_area'));
 });
 
-it('validateDeliveryAddress throws exception when delivery area changes', function(): void {
-    $address = ['address_1' => '123 Main St', 'city' => 'Somewhere', 'state' => 'CA', 'postcode' => '12345'];
+function mockAreaChange(int $previousAreaId, int $newAreaId): object
+{
     $location = Mockery::mock(Location::class);
     $userLocation = Mockery::mock(UserPosition::class);
     $area = Mockery::mock(LocationArea::class)->makePartial();
@@ -178,15 +179,29 @@ it('validateDeliveryAddress throws exception when delivery area changes', functi
     $userLocation->shouldReceive('getStreetName')->andReturn('Main St');
     $userLocation->shouldReceive('getCoordinates')->andReturn(new Coordinates(0, 0));
     Geocoder::shouldReceive('geocode')->andReturn(collect([$userLocation]));
-    $area->shouldReceive('extendableGet')->with('area_id')->andReturn(1);
-    $location->shouldReceive('updateUserPosition')->once();
-    $location->shouldReceive('setCoveredArea')->once();
+    $area->shouldReceive('extendableGet')->with('area_id')->andReturn($newAreaId);
+    // The chosen area must be read before moving the position, which forgets it.
+    $location->shouldReceive('getAreaId')->once()->ordered()->andReturn($previousAreaId);
+    $location->shouldReceive('updateUserPosition')->once()->ordered();
     $location->shouldReceive('current->searchDeliveryArea')->andReturn($area);
-    $location->shouldReceive('isCurrentAreaId')->andReturn(false);
-    $this->manager->setLocation($location);
+    $location->shouldReceive('setCoveredArea')->once();
+
+    return $location;
+}
+
+it('validateDeliveryAddress throws exception when delivery area changes', function(): void {
+    $address = ['address_1' => '123 Main St', 'city' => 'Somewhere', 'state' => 'CA', 'postcode' => '12345'];
+    $this->manager->setLocation(mockAreaChange(previousAreaId: 1, newAreaId: 2));
 
     expect(fn() => $this->manager->validateDeliveryAddress($address))
         ->toThrow(ApplicationException::class, lang('igniter.cart::default.checkout.alert_delivery_area_changed'));
+});
+
+it('validateDeliveryAddress accepts an address in the area already chosen', function(): void {
+    $address = ['address_1' => '123 Main St', 'city' => 'Somewhere', 'state' => 'CA', 'postcode' => '12345'];
+    $this->manager->setLocation(mockAreaChange(previousAreaId: 2, newAreaId: 2));
+
+    expect(fn() => $this->manager->validateDeliveryAddress($address))->not->toThrow(ApplicationException::class);
 });
 
 it('saves order', function(): void {
