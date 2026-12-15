@@ -397,3 +397,44 @@ it('counts the cart against a category limit and takes a refused item back out',
     'within the limit' => [3, false],
     'past the limit' => [4, true],
 ]);
+
+it('puts a refused quantity change back to the quantity before it', function(): void {
+    $this->travelTo('2023-01-02 12:00:00');
+    $location = Location::factory()->create();
+    LocationFacade::setCurrent($location);
+    $menu = Menu::factory()->has(Category::factory(), 'categories')->create(['menu_price' => 5]);
+    $location->settings()->create([
+        'item' => Location::DELIVERY,
+        'data' => ['time_interval' => '15'],
+    ]);
+    $location->settings()->create([
+        'item' => 'checkout',
+        'data' => [
+            'limit_orders' => 2,
+            'limit_orders_period' => [
+                [
+                    'day_of_week' => ['0', '1', '2', '3', '4', '5', '6'],
+                    'start_time' => '00:00',
+                    'end_time' => '23:59',
+                    'max_type' => 'category',
+                    'max_count' => '3',
+                    'order_type' => [Location::DELIVERY],
+                    'categories' => $menu->categories->pluck('category_id')->toArray(),
+                    'status' => '1',
+                ],
+            ],
+        ],
+    ]);
+    LocationFacade::shouldReceive('current')->andReturn($location);
+    LocationFacade::shouldReceive('orderType')->andReturn(Location::DELIVERY);
+    LocationFacade::shouldReceive('orderDateTime')->andReturn(now());
+    LocationFacade::shouldReceive('getId')->andReturn($location->getKey());
+    $cart = resolve(Cart::class);
+
+    $cartItem = $cart->add($menu, 2);
+
+    expect(fn() => $cart->update($cartItem->rowId, 4))
+        ->toThrow(ApplicationException::class, lang('igniter.cart::default.checkout.alert_maximum_category_reached'))
+        ->and($cart->count())->toBe(2)
+        ->and($cart->get($cartItem->rowId)->qty)->toBe(2);
+});
