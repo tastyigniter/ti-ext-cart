@@ -57,7 +57,7 @@ class Ingredients extends AdminController
         'configFile' => 'ingredient',
     ];
 
-    protected null|string|array $requiredPermissions = 'Admin.Ingredients';
+    protected null|string|array $requiredPermissions = 'Admin.Allergens';
 
     public static function getSlug(): string
     {

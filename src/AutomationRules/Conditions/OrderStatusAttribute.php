@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\Cart\AutomationRules\Conditions;
 
 use Igniter\Admin\Models\Status;
+use Igniter\Admin\Models\StatusHistory;
 use Igniter\Automation\AutomationException;
 use Igniter\Automation\Classes\BaseModelAttributesCondition;
 use Override;
@@ -54,6 +55,14 @@ class OrderStatusAttribute extends BaseModelAttributesCondition
                 'operators' => ['is', 'is_not'],
             ],
         ];
+    }
+
+    /**
+     * The order status events pass the status history entry, which stores the switch as "notify".
+     */
+    public function getNotifyCustomerAttribute($value, $model): bool
+    {
+        return (bool)($model instanceof StatusHistory ? $model->notify : $value);
     }
 
     public function getStatusIdOptions(): array

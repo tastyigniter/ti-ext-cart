@@ -39,7 +39,7 @@ $config['list']['columns'] = [
         'label' => 'lang:igniter.cart::default.stocks.column_stockable_type',
         'type' => 'text',
         'select' => 'stockable_type',
-        'searchable' => false,
+        'searchable' => true,
     ],
     'stockable_name' => [
         'label' => 'lang:igniter.cart::default.stocks.column_stockable_name',
@@ -59,6 +59,7 @@ $config['list']['columns'] = [
     'quantity' => [
         'label' => 'lang:igniter.cart::default.stocks.column_quantity',
         'type' => 'number',
+        'searchable' => true,
     ],
     'out_of_stock_status' => [
         'label' => 'lang:igniter.cart::default.stocks.column_stock_status',

@@ -16,4 +16,9 @@ class OrderObserver
             'user_agent' => request()->userAgent(),
         ]);
     }
+
+    public function deleting(Order $order): void
+    {
+        $order->releaseStockReservation();
+    }
 }

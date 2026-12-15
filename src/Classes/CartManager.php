@@ -671,7 +671,9 @@ class CartManager
 
         // Validate stock for each selected option value
         collect($selectedValues)->each(function($selectedValue) use ($menuOption): void {
-            if (!is_numeric($selectedId = array_get($selectedValue, 'id'))) {
+            // The item dialog posts plain value ids; the cart stores {id, qty} entries
+            $selectedId = is_array($selectedValue) ? array_get($selectedValue, 'id') : $selectedValue;
+            if (!is_numeric($selectedId)) {
                 return;
             }
 
@@ -721,9 +723,10 @@ class CartManager
 
         foreach ($orderMenuItems as $orderMenu) {
             try {
-                throw_unless($orderMenu->menu, new ApplicationException(
+                throw_unless($orderMenu->menu, new ApplicationException(sprintf(
                     lang('igniter.cart::default.alert_menu_not_found'),
-                ));
+                    $orderMenu->name,
+                )));
 
                 $this->validateCartMenuItem($orderMenu->menu, $orderMenu->quantity);
 

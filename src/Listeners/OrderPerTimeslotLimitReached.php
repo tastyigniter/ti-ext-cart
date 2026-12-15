@@ -6,6 +6,7 @@ namespace Igniter\Cart\Listeners;
 
 use DateTimeInterface;
 use Igniter\Cart\Cart;
+use Igniter\Cart\CartItem;
 use Igniter\Cart\Models\Menu;
 use Igniter\Cart\Models\Order;
 use Igniter\Flame\Exception\ApplicationException;
@@ -27,6 +28,8 @@ class OrderPerTimeslotLimitReached
     {
         $events->listen('igniter.workingSchedule.timeslotValid', $this->validateTimeslot(...));
         $events->listen('igniter.checkout.beforeSaveOrder', $this->enforceMaxOrderLimits(...));
+        $events->listen('cart.adding', $this->rememberCartQuantities(...));
+        $events->listen('cart.updating', $this->rememberCartQuantities(...));
         $events->listen('cart.added', $this->enforceMaxCartLimits(...));
         $events->listen('cart.updated', $this->enforceMaxCartLimits(...));
     }
@@ -48,25 +51,57 @@ class OrderPerTimeslotLimitReached
         );
     }
 
-    public function enforceMaxCartLimits(Cart $cart): null
+    /** @var array<string, int> Cart row quantities before the add or update being checked */
+    protected array $quantitiesBefore = [];
+
+    protected bool $reverting = false;
+
+    public function rememberCartQuantities(Cart $cart): void
     {
-        if (!Location::current()) {
+        $this->quantitiesBefore = $cart->content()->mapWithKeys(fn(CartItem $item): array => [$item->rowId => $item->qty])->all();
+    }
+
+    public function enforceMaxCartLimits(Cart $cart, ?CartItem $cartItem = null): null
+    {
+        if ($this->reverting || !Location::current()) {
             return null;
         }
 
         $orderType = Location::orderType();
         $timeslot = Location::orderDateTime();
 
-        $cartMenuItems = $cart->content()->map(fn($item): stdClass => (object)[
+        // The cart is counted as one more order, whose covers are its rows
+        $cartOrder = (object)['menus' => $cart->content()->map(fn($item): stdClass => (object)[
             'menu_id' => $item->id,
             'quantity' => $item->qty,
-        ])->all();
+        ])->values()->all()];
 
-        throw_if($this->passesTimeslotLimits($orderType, $timeslot, $cartMenuItems) === false,
-            new ApplicationException(lang('igniter.cart::default.checkout.alert_maximum_category_reached')),
-        );
+        if ($this->passesTimeslotLimits($orderType, $timeslot, [$cartOrder]) === false) {
+            // The cart fires its event after saving the row: take the refused quantity back out
+            if ($cartItem instanceof CartItem) {
+                $this->revertCartItem($cart, $cartItem);
+            }
+
+            throw new ApplicationException(lang('igniter.cart::default.checkout.alert_maximum_category_reached'));
+        }
 
         return null;
+    }
+
+    protected function revertCartItem(Cart $cart, CartItem $cartItem): void
+    {
+        $this->reverting = true;
+
+        try {
+            $previousQty = $this->quantitiesBefore[$cartItem->rowId] ?? 0;
+            if ($previousQty > 0) {
+                $cart->update($cartItem->rowId, $previousQty);
+            } elseif ($cart->content()->has($cartItem->rowId)) {
+                $cart->remove($cartItem->rowId);
+            }
+        } finally {
+            $this->reverting = false;
+        }
     }
 
     public static function clearInternalCache(): void
@@ -102,7 +137,8 @@ class OrderPerTimeslotLimitReached
             'orderLimits' => collect($location->getSettings('checkout.limit_orders_period') ?? []),
             'orderType' => $orderType,
             'slotStart' => $slotStart,
-            'dayOfWeek' => $timeslot->format('w'),
+            // Limits store their days as WorkingHour::$weekDays keys, where Monday is 0
+            'dayOfWeek' => (int)$timeslot->format('N') - 1,
             'ordersInSlot' => $ordersInTimeslot,
             'additionalMenuItems' => $additionalMenuItems,
         ];
@@ -159,7 +195,8 @@ class OrderPerTimeslotLimitReached
 
                 $currentCount = $this->calculateTotalOrders($limitType, $context, $orderLimit);
 
-                $exceedsLimit = $currentCount >= $maxAllowed;
+                // The count includes the order being placed, so it may reach the limit but not pass it
+                $exceedsLimit = $currentCount > $maxAllowed;
             });
 
         return $exceedsLimit;
@@ -183,7 +220,8 @@ class OrderPerTimeslotLimitReached
             $existingCovers = $this->sumCategoryCovers($context->ordersInSlot, $orderLimit);
             $newCovers = $this->sumCategoryCovers(collect($context->additionalMenuItems), $orderLimit);
 
-            return $existingCovers + $newCovers;
+            // Listing a slot (no cart items yet) counts one cover, as an order counts itself below
+            return $existingCovers + max($newCovers, 1);
         }
 
         return $context->ordersInSlot->count() + 1;

@@ -28,8 +28,11 @@ use Igniter\Cart\Http\Requests\CollectionSettingsRequest;
 use Igniter\Cart\Http\Requests\DeliverySettingsRequest;
 use Igniter\Cart\MailBlocks\OrderItems;
 use Igniter\Cart\Models\CartSettings;
+use Igniter\Cart\Models\Menu;
 use Igniter\Cart\Models\Order;
+use Igniter\Cart\Models\OrderMenu;
 use Igniter\Cart\Models\Stock;
+use Igniter\Cart\Models\StockHistory;
 use Igniter\Cart\Notifications\OrderCreatedNotification;
 use Igniter\Flame\Database\Model;
 use Igniter\Flame\Support\Facades\Igniter;
@@ -188,6 +191,29 @@ it('registers schedule that clears expired stock overrides', function(): void {
     $expired->refresh();
     expect($expired->out_of_stock_type)->toBeNull()
         ->and($expired->out_of_stock_until)->toBeNull();
+});
+
+it('registers schedule that releases expired stock reservations', function(): void {
+    Mail::fake();
+    $order = Order::factory()->create(['processed' => false]);
+    $menu = Menu::factory()->hasAttached($order->location)->create();
+    $stock = Stock::factory()->for($order->location)->for($menu, 'stockable')
+        ->create(['quantity' => 3, 'is_tracked' => true, 'low_stock_alert' => false]);
+    OrderMenu::create(['order_id' => $order->getKey(), 'menu_id' => $menu->getKey(), 'quantity' => 2]);
+    $order->reserveStock();
+    StockHistory::query()->update(['created_at' => now()->subDay()]);
+
+    $schedule = new Schedule;
+    (new Extension(app()))->registerSchedule($schedule);
+
+    $event = collect($schedule->events())
+        ->first(fn($e): bool => $e instanceof CallbackEvent && $e->description === 'cart-release-expired-stock-reservations');
+    expect($event)->not->toBeNull();
+
+    $event->run(app());
+
+    expect($stock->fresh()->quantity)->toBe(3)
+        ->and($order->hasStockReservation())->toBeFalse();
 });
 
 it('returns registered core settings', function(): void {

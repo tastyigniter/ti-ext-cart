@@ -31,4 +31,17 @@ return [
     'destroyOnLogout' => false,
 
     'abandonedCart' => false,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Stock reservation timeout
+    |--------------------------------------------------------------------------
+    |
+    | Stock is reserved when the customer proceeds to payment. Reservations
+    | of orders still unpaid after this many minutes are released back to
+    | stock. Set to 0 to never release them automatically.
+    |
+    */
+
+    'stockReservationTimeout' => 5,
 ];

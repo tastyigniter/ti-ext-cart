@@ -306,6 +306,20 @@ it('adds special to menu on save correctly', function(): void {
     expect($menu->special()->count())->toBe(1);
 });
 
+it('saves the menu special status', function(bool $status): void {
+    $menu = Menu::factory()->create();
+
+    $menu->special = [
+        'special_price' => '5.00',
+        'validity' => 'forever',
+        'special_status' => $status,
+    ];
+
+    $menu->save();
+
+    expect((bool)$menu->special()->first()->special_status)->toBe($status);
+})->with([true, false]);
+
 it('detaches relations from menu on delete', function(): void {
     $menu = Menu::factory()
         ->has(Category::factory()->count(2), 'categories')

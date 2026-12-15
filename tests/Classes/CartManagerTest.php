@@ -657,7 +657,7 @@ it('validateMenuItemOption throws exception when selected option is not availabl
         ->toThrow(ApplicationException::class, sprintf(lang('igniter.cart::default.alert_option_value_not_found'), 'Non-existing option'));
 });
 
-it('validateMenuItemOption throws exception when selected option is out of stock', function(): void {
+it('validateMenuItemOption throws exception when selected option is out of stock', function(array $selectedValues): void {
     $menuOptionValue = Mockery::mock(MenuItemOptionValue::class)->makePartial();
     $menuOptionValue->setAttribute('menu_option_value_id', 1);
     $menuOptionValue->shouldReceive('extendableGet')->with('name')->andReturn('Option Value 1');
@@ -674,13 +674,12 @@ it('validateMenuItemOption throws exception when selected option is out of stock
         $menuOptionValue,
     ]));
 
-    $selectedValues = [
-        ['id' => 1, 'name' => 'Option Value 1'],
-    ];
-
     expect(fn() => $this->manager->validateMenuItemOption($menuOption, $selectedValues))
         ->toThrow(ApplicationException::class, sprintf(lang('igniter.cart::default.alert_out_of_stock'), 'Option Value 1'));
-});
+})->with([
+    'cart entries' => [[['id' => 1, 'name' => 'Option Value 1']]],
+    'value ids from the item dialog' => [['1']],
+]);
 
 it('checks cart total is below minimum order total', function(): void {
     $menu = Menu::factory()->create([
@@ -787,4 +786,20 @@ it('restores cart with order menu items', function(): void {
             $menuOption2->min_selected,
             $menuOption2->max_selected,
         ));
+});
+
+it('names a dish no longer sold when restoring an order', function(): void {
+    $order = Order::factory()->create();
+    $order->menus()->create([
+        'menu_id' => 999999,
+        'name' => 'Removed dish',
+        'quantity' => 1,
+        'price' => 10,
+        'subtotal' => 10,
+        'option_values' => [],
+    ]);
+
+    $notes = $this->manager->restoreWithOrderMenus($order->getOrderMenus());
+
+    expect($notes)->toBe([sprintf(lang('igniter.cart::default.alert_menu_not_found'), 'Removed dish')]);
 });

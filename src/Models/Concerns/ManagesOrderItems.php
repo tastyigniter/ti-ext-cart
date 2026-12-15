@@ -10,6 +10,8 @@ use Igniter\Cart\Models\MenuItemOptionValue;
 use Igniter\Cart\Models\OrderMenu;
 use Igniter\Cart\Models\OrderMenuOptionValue;
 use Igniter\Cart\Models\Stock;
+use Igniter\Cart\Models\StockHistory;
+use Igniter\Flame\Exception\ApplicationException;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -19,10 +21,164 @@ trait ManagesOrderItems
 {
     /**
      * Subtract cart item quantity from menu stock quantity
+     *
+     * Stock already reserved for this order at checkout (see reserveStock()) is not
+     * subtracted again. Orders that never went through checkout (admin, API, POS)
+     * are subtracted here unconditionally, since their payment has already been taken.
      */
     public function subtractStock(): void
     {
+        if ($this->exists && $this->hasStockReservation()) {
+            return;
+        }
+
         $this->subtractStockMovements($this->collectStockMovements());
+    }
+
+    /**
+     * Reserve stock for an order that is about to be paid for.
+     *
+     * Locks the order and the tracked stock rows it uses, checks there is enough of
+     * every item, option value and ingredient, then records the movements as sold
+     * against the order. Concurrent checkouts for the same stock are serialised by
+     * the row locks, so only the ones that fit in the remaining stock succeed; the
+     * rest fail here, before the customer is sent to the payment gateway.
+     *
+     * @throws ApplicationException when there is not enough stock
+     */
+    public function reserveStock(): void
+    {
+        if (!$this->exists || $this->processed) {
+            return;
+        }
+
+        $this->unsetRelation('menus')->unsetRelation('menu_options');
+
+        $movements = $this->collectStockMovements();
+        if ($movements === []) {
+            return;
+        }
+
+        DB::transaction(function() use ($movements): void {
+            // Serialise with payment processing and reservation release on this order.
+            if (static::query()->whereKey($this->getKey())->lockForUpdate()->value('processed')) {
+                return;
+            }
+
+            $lockedStocks = $this->lockStocks(array_column($movements, 'stock_id'));
+
+            if ($this->hasStockReservation()) {
+                return;
+            }
+
+            $required = [];
+            foreach ($movements as $movement) {
+                $required[$movement['stock_id']] = ($required[$movement['stock_id']] ?? 0) + $movement['quantity'];
+            }
+
+            foreach ($required as $stockId => $quantity) {
+                /** @var null|Stock $stock */
+                $stock = $lockedStocks->get($stockId);
+                if ($stock && !$stock->checkStock($quantity)) {
+                    throw new ApplicationException(sprintf(
+                        lang('igniter.cart::default.alert_low_on_stock'),
+                        $stock->stockable_name,
+                        $stock->hasOutOfStockOverride() ? 0 : max((int)$stock->quantity, 0),
+                    ));
+                }
+            }
+
+            foreach ($movements as $movement) {
+                $lockedStocks->get($movement['stock_id'])?->updateStockSold($this->getKey(), $movement['quantity']);
+            }
+        }, 3);
+    }
+
+    /**
+     * Give back the stock reserved for an order that was not paid for.
+     * Does nothing once the order's payment has been processed.
+     */
+    public function releaseStockReservation(): bool
+    {
+        if (!$this->exists) {
+            return false;
+        }
+
+        return DB::transaction(function(): bool {
+            if (static::query()->whereKey($this->getKey())->lockForUpdate()->value('processed')) {
+                return false;
+            }
+
+            $reservations = $this->stockReservationQuery()->get();
+            if ($reservations->isEmpty()) {
+                return false;
+            }
+
+            $lockedStocks = $this->lockStocks($reservations->pluck('stock_id')->all());
+
+            $reservations->groupBy('stock_id')->each(function(Collection $rows, $stockId) use ($lockedStocks): void {
+                $lockedStocks->get($stockId)?->restoreReservedQuantity((int)$rows->sum('quantity'));
+            });
+
+            StockHistory::query()->whereKey($reservations->modelKeys())->delete();
+
+            return true;
+        }, 3);
+    }
+
+    /**
+     * Release stock held by unpaid orders whose reservation is older than the given minutes,
+     * e.g. customers who were sent to an offsite gateway and never came back.
+     */
+    public static function releaseExpiredStockReservations(int $minutes): int
+    {
+        if ($minutes <= 0) {
+            return 0;
+        }
+
+        $unpaidOrders = static::query()
+            ->withoutGlobalScopes()
+            ->where(function($query): void {
+                $query->where('processed', false)->orWhereNull('processed');
+            })
+            ->select('order_id');
+
+        return StockHistory::query()
+            ->where('state', Stock::STATE_SOLD)
+            ->where('created_at', '<=', now()->subMinutes($minutes))
+            ->whereIn('order_id', $unpaidOrders)
+            ->distinct()
+            ->pluck('order_id')
+            ->filter(fn($orderId): bool => (bool)static::query()->withoutGlobalScopes()->find($orderId)?->releaseStockReservation())
+            ->count();
+    }
+
+    public function hasStockReservation(): bool
+    {
+        return $this->stockReservationQuery()->exists();
+    }
+
+    protected function stockReservationQuery()
+    {
+        return StockHistory::query()
+            ->where('order_id', $this->getKey())
+            ->where('state', Stock::STATE_SOLD);
+    }
+
+    /**
+     * Lock stock rows in id order, so concurrent orders never deadlock on them.
+     */
+    protected function lockStocks(array $stockIds): Collection
+    {
+        $stockIds = array_values(array_unique($stockIds));
+        sort($stockIds);
+
+        return Stock::query()
+            ->whereKey($stockIds)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
     }
 
     /**
@@ -43,15 +199,7 @@ trait ManagesOrderItems
         }
 
         DB::transaction(function() use ($movements): void {
-            $stockIds = array_values(array_unique(array_column($movements, 'stock_id')));
-            sort($stockIds);
-
-            $lockedStocks = Stock::query()
-                ->whereKey($stockIds)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
+            $lockedStocks = $this->lockStocks(array_column($movements, 'stock_id'));
 
             foreach ($movements as $movement) {
                 $lockedStocks->get($movement['stock_id'])?->updateStockSold($this->getKey(), $movement['quantity']);

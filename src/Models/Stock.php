@@ -231,6 +231,24 @@ class Stock extends Model
         ]);
     }
 
+    /**
+     * Put back stock reserved by an order that was never paid for.
+     *
+     * The caller removes the reservation's sold history, so no history is recorded here.
+     */
+    public function restoreReservedQuantity(int $quantity): int
+    {
+        $this->newQuery()->whereKey($this->getKey())->update([
+            'quantity' => DB::raw(sprintf('COALESCE(quantity, 0) + (%d)', $quantity)),
+            'updated_at' => $this->freshTimestamp(),
+        ]);
+
+        $this->quantity = (int)$this->newQuery()->whereKey($this->getKey())->value('quantity');
+        $this->syncOriginalAttribute('quantity');
+
+        return $this->quantity;
+    }
+
     public function markAsOutOfStock(): bool
     {
         if ($this->is_tracked) {

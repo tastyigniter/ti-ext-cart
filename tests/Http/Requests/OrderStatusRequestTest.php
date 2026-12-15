@@ -34,5 +34,11 @@ it('returns correct validation rules', function(): void {
         ->and($rules['comment'])->toContain('nullable', 'string', 'max:1500')
         ->and($rules['notify'])->toContain('sometimes', 'required', 'boolean')
         ->and($rules['assignee_group_id'])->toContain('sometimes', 'required', 'integer', 'exists:admin_user_groups,user_group_id')
-        ->and($rules['assignee_id'])->toContain('integer', 'exists:admin_users,user_id');
+        ->and($rules['assignee_id'])->toContain('nullable', 'integer', 'exists:admin_users,user_id');
+});
+
+it('allows assigning a group without a member', function(): void {
+    $validator = validator(['assignee_id' => null], (new OrderStatusRequest)->rules());
+
+    expect($validator->errors()->has('assignee_id'))->toBeFalse();
 });

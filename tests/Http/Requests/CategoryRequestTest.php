@@ -34,11 +34,17 @@ it('returns correct validation rules', function(): void {
         ->and($rules)->toHaveKey('locations')
         ->and($rules)->toHaveKey('locations.*')
         ->and($rules['name'])->toContain('required', 'string', 'between:2,255')
-        ->and($rules['description'])->toContain('string', 'min:2')
+        ->and($rules['description'])->toContain('nullable', 'string', 'min:2')
         ->and($rules['permalink_slug'])->toContain('alpha_dash', 'max:255')
         ->and($rules['parent_id'])->toContain('nullable', 'integer')
         ->and($rules['priority'])->toContain('nullable', 'integer')
         ->and($rules['status'])->toContain('boolean')
         ->and($rules['locations'])->toContain('nullable', 'array')
         ->and($rules['locations.*'])->toContain('integer');
+});
+
+it('accepts an empty description', function(): void {
+    $validator = validator(['name' => 'Starters', 'description' => null], (new CategoryRequest)->rules());
+
+    expect($validator->errors()->has('description'))->toBeFalse();
 });

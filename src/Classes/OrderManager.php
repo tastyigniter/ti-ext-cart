@@ -20,6 +20,7 @@ use Igniter\User\Models\Address;
 use Igniter\User\Models\Customer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Request;
@@ -207,15 +208,19 @@ class OrderManager
             throw new ApplicationException(lang('igniter.local::default.alert_missing_street_address'));
         }
 
+        // Read the chosen area first: moving the position forgets it, and the area worked out
+        // afterwards comes from the new position, so it would always match.
+        $previousAreaId = $this->location->getAreaId();
+
         $this->location->updateUserPosition($userLocation);
 
         if (!($area = $this->location->current()->searchDeliveryArea($userLocation->getCoordinates())) instanceof LocationArea) {
             throw new ApplicationException(lang('igniter.cart::default.checkout.error_covered_area'));
         }
 
-        if (!$this->location->isCurrentAreaId($area->area_id)) {
-            $this->location->setCoveredArea(new CoveredArea($area));
+        $this->location->setCoveredArea(new CoveredArea($area));
 
+        if ($previousAreaId != $area->area_id) {
             throw new ApplicationException(lang('igniter.cart::default.checkout.alert_delivery_area_changed'));
         }
     }
@@ -261,6 +266,10 @@ class OrderManager
         DB::transaction(function() use ($order): void {
             if ($order->exists) {
                 Order::whereKey($order->getKey())->lockForUpdate()->first();
+
+                // The order lines may change, so give back any stock held for the previous attempt.
+                // It is reserved again when the customer proceeds to payment.
+                $order->releaseStockReservation();
             }
 
             $order->saveQuietly();
@@ -275,6 +284,26 @@ class OrderManager
 
     public function processPayment($order, array $data)
     {
+        // The same order can be confirmed from two tabs at once: the second waits for the first
+        // and then finds the order processed, so it is not charged or recorded twice.
+        return Cache::lock('igniter-cart-process-payment-'.$order->getKey(), 60)
+            ->block(30, function() use ($order, $data) {
+                if (Order::query()->whereKey($order->getKey())->value('processed')) {
+                    $order->processed = true;
+
+                    return true;
+                }
+
+                return $this->processUnprocessedPayment($order, $data);
+            });
+    }
+
+    protected function processUnprocessedPayment($order, array $data)
+    {
+        // Hold the stock before anything is charged or redeemed, so staged checkouts
+        // (e.g. offsite gateways paid later) cannot oversell low stock items.
+        $order->reserveStock();
+
         Event::dispatch('igniter.checkout.beforePayment', [$order, $data]);
 
         if (!strlen((string)$order->payment) && $order->order_total <= 0) {
