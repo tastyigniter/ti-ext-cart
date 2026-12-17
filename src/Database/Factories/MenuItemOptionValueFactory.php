@@ -16,8 +16,8 @@ class MenuItemOptionValueFactory extends Factory
     public function definition(): array
     {
         return [
-            'menu_option_id' => $this->faker->randomNumber(8),
-            'option_value_id' => $this->faker->randomNumber(8),
+            'menu_option_id' => fake()->randomNumber(8),
+            'option_value_id' => fake()->randomNumber(8),
         ];
     }
 }

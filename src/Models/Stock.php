@@ -10,6 +10,8 @@ use Igniter\Flame\Exception\ApplicationException;
 use Igniter\Local\Models\Concerns\Locationable;
 use Igniter\Local\Models\Location;
 use Igniter\System\Models\Concerns\SendsMailTemplate;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -34,6 +36,8 @@ use InvalidArgumentException;
  * @property Carbon|null $out_of_stock_until
  * @mixin Model
  */
+#[Guarded(['quantity'])]
+#[Table(name: 'stocks')]
 class Stock extends Model
 {
     use HasFactory;
@@ -57,25 +61,6 @@ class Stock extends Model
     public const string OOS_INDEFINITELY = 'indefinitely';
 
     public const string OOS_CUSTOM = 'custom';
-
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'stocks';
-
-    protected $guarded = ['quantity'];
-
-    protected $casts = [
-        'location_id' => 'integer',
-        'related_id' => 'integer',
-        'quantity' => 'integer',
-        'low_stock_alert' => 'boolean',
-        'low_stock_alert_sent' => 'boolean',
-        'low_stock_threshold' => 'integer',
-        'is_tracked' => 'boolean',
-        'out_of_stock_type' => 'string',
-        'out_of_stock_until' => 'datetime',
-    ];
 
     public $relation = [
         'belongsTo' => [
@@ -430,6 +415,21 @@ class Stock extends Model
             'quantity' => $this->quantity,
             'low_stock_threshold' => $this->low_stock_threshold,
             'stock' => $this,
+        ];
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'location_id' => 'integer',
+            'related_id' => 'integer',
+            'quantity' => 'integer',
+            'low_stock_alert' => 'boolean',
+            'low_stock_alert_sent' => 'boolean',
+            'low_stock_threshold' => 'integer',
+            'is_tracked' => 'boolean',
+            'out_of_stock_type' => 'string',
+            'out_of_stock_until' => 'datetime',
         ];
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\Cart\Models;
 
 use Igniter\Flame\Database\Model;
+use Illuminate\Database\Eloquent\Attributes\Table;
 
 /**
  * OrderTotal Model
@@ -18,27 +19,24 @@ use Igniter\Flame\Database\Model;
  * @property bool $is_summable
  * @mixin Model
  */
+#[Table(name: 'order_totals', key: 'order_total_id')]
 class OrderTotal extends Model
 {
-    protected $table = 'order_totals';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'order_total_id';
-
     public $guarded = [];
-
-    protected $casts = [
-        'order_id' => 'integer',
-        'value' => 'float',
-        'priority' => 'integer',
-        'is_summable' => 'boolean',
-    ];
 
     public $relation = [
         'belongsTo' => [
             'order' => Order::class,
         ],
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'order_id' => 'integer',
+            'value' => 'float',
+            'priority' => 'integer',
+            'is_summable' => 'boolean',
+        ];
+    }
 }

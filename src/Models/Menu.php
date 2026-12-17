@@ -17,6 +17,8 @@ use Igniter\Flame\Database\Traits\Purgeable;
 use Igniter\Local\Models\Concerns\Locationable;
 use Igniter\Local\Models\Location;
 use Igniter\System\Models\Concerns\Switchable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Collection;
 use Override;
 
@@ -53,6 +55,8 @@ use Override;
  * @method static Builder<static>|Menu listFrontEnd(array $options = [])
  * @mixin Model
  */
+#[Unguarded]
+#[Table(name: 'menus', key: 'menu_id')]
 class Menu extends Model implements Buyable
 {
     use ConsumesIngredients;
@@ -69,27 +73,7 @@ class Menu extends Model implements Buyable
 
     public const string SWITCHABLE_COLUMN = 'menu_status';
 
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'menus';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'menu_id';
-
     public $timestamps = true;
-
-    protected $guarded = [];
-
-    protected $casts = [
-        'menu_price' => 'float',
-        'menu_category_id' => 'integer',
-        'minimum_qty' => 'integer',
-        'order_restriction' => 'array',
-        'menu_priority' => 'integer',
-    ];
 
     public $relation = [
         'hasMany' => [
@@ -343,5 +327,16 @@ class Menu extends Model implements Buyable
         return $this->isSpecial()
             ? $this->special->getMenuPrice($this->menu_price)
             : $this->menu_price;
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'menu_price' => 'float',
+            'menu_category_id' => 'integer',
+            'minimum_qty' => 'integer',
+            'order_restriction' => 'array',
+            'menu_priority' => 'integer',
+        ];
     }
 }

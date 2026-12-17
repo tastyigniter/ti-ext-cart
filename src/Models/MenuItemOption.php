@@ -8,6 +8,8 @@ use Igniter\Flame\Database\Factories\HasFactory;
 use Igniter\Flame\Database\Model;
 use Igniter\Flame\Database\Traits\Purgeable;
 use Igniter\Flame\Database\Traits\Validation;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 
@@ -31,34 +33,13 @@ use Illuminate\Support\Carbon;
  * @property-read null|MenuOption $option
  * @mixin Model
  */
+#[Fillable(['option_id', 'menu_id', 'is_required', 'priority', 'min_selected', 'max_selected', 'free_quantity'])]
+#[Table(name: 'menu_item_options', key: 'menu_option_id')]
 class MenuItemOption extends Model
 {
     use HasFactory;
     use Purgeable;
     use Validation;
-
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'menu_item_options';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'menu_option_id';
-
-    protected $fillable = ['option_id', 'menu_id', 'is_required', 'priority', 'min_selected', 'max_selected', 'free_quantity'];
-
-    protected $casts = [
-        'menu_option_id' => 'integer',
-        'option_id' => 'integer',
-        'menu_id' => 'integer',
-        'is_required' => 'boolean',
-        'priority' => 'integer',
-        'min_selected' => 'integer',
-        'max_selected' => 'integer',
-        'free_quantity' => 'integer',
-    ];
 
     public $relation = [
         'hasMany' => [
@@ -224,5 +205,19 @@ class MenuItemOption extends Model
         }
 
         return $options;
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'menu_option_id' => 'integer',
+            'option_id' => 'integer',
+            'menu_id' => 'integer',
+            'is_required' => 'boolean',
+            'priority' => 'integer',
+            'min_selected' => 'integer',
+            'max_selected' => 'integer',
+            'free_quantity' => 'integer',
+        ];
     }
 }

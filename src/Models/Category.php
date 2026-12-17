@@ -14,6 +14,8 @@ use Igniter\Flame\Database\Traits\Sortable;
 use Igniter\Local\Models\Concerns\Locationable;
 use Igniter\Local\Models\Location;
 use Igniter\System\Models\Concerns\Switchable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Support\Carbon;
 use Kalnoy\Nestedset\Collection;
 
@@ -40,6 +42,8 @@ use Kalnoy\Nestedset\Collection;
  * @property-read Category|null $parent
  * @mixin Model
  */
+#[Unguarded]
+#[Table(name: 'categories', key: 'category_id')]
 class Category extends Model
 {
     use HasFactory;
@@ -54,26 +58,7 @@ class Category extends Model
 
     public const string LOCATIONABLE_RELATION = 'locations';
 
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'categories';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'category_id';
-
     public $timestamps = true;
-
-    protected $guarded = [];
-
-    protected $casts = [
-        'parent_id' => 'integer',
-        'priority' => 'integer',
-        'nest_left' => 'integer',
-        'nest_right' => 'integer',
-    ];
 
     public $relation = [
         'belongsTo' => [
@@ -121,5 +106,15 @@ class Category extends Model
     public function getCountMenusAttribute($value): int
     {
         return $this->menus->where('menu_status', 1)->count();
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'parent_id' => 'integer',
+            'priority' => 'integer',
+            'nest_left' => 'integer',
+            'nest_right' => 'integer',
+        ];
     }
 }

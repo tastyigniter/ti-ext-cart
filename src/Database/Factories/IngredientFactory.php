@@ -16,10 +16,10 @@ class IngredientFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => $this->faker->sentence(2),
-            'description' => $this->faker->paragraph(),
-            'is_allergen' => $this->faker->boolean(),
-            'status' => $this->faker->boolean(),
+            'name' => fake()->sentence(2),
+            'description' => fake()->paragraph(),
+            'is_allergen' => fake()->boolean(),
+            'status' => fake()->boolean(),
         ];
     }
 }

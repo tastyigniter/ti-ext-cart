@@ -9,6 +9,8 @@ use Igniter\Flame\Database\Model;
 use Igniter\Flame\Database\Traits\Purgeable;
 use Igniter\Local\Facades\Location;
 use Igniter\Local\Models\Concerns\Locationable;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 
@@ -24,6 +26,8 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, MenuOptionValue> $option_values
  * @mixin Model
  */
+#[Fillable(['option_id', 'option_name', 'display_type'])]
+#[Table(name: 'menu_options', key: 'option_id')]
 class MenuOption extends Model
 {
     use HasFactory;
@@ -31,23 +35,6 @@ class MenuOption extends Model
     use Purgeable;
 
     const LOCATIONABLE_RELATION = 'locations';
-
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'menu_options';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'option_id';
-
-    protected $fillable = ['option_id', 'option_name', 'display_type'];
-
-    protected $casts = [
-        'option_id' => 'integer',
-        'priority' => 'integer',
-    ];
 
     public $relation = [
         'hasMany' => [
@@ -210,5 +197,13 @@ class MenuOption extends Model
                 'priority' => $optionValue->priority,
             ]);
         });
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'option_id' => 'integer',
+            'priority' => 'integer',
+        ];
     }
 }

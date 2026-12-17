@@ -8,6 +8,8 @@ use Carbon\Carbon;
 use Igniter\Flame\Database\Factories\HasFactory;
 use Igniter\Flame\Database\Model;
 use Igniter\System\Models\Concerns\Switchable;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 
 /**
  * MenuSpecial Model Class
@@ -28,37 +30,20 @@ use Igniter\System\Models\Concerns\Switchable;
  * @property-read mixed $pretty_end_date
  * @mixin Model
  */
+#[Fillable([
+    'menu_id', 'start_date',
+    'end_date', 'special_price', 'type',
+    'validity', 'recurring_every',
+    'recurring_from', 'recurring_to',
+    'special_status',
+])]
+#[Table(name: 'menus_specials', key: 'special_id')]
 class MenuSpecial extends Model
 {
     use HasFactory;
     use Switchable;
 
     public const SWITCHABLE_COLUMN = 'special_status';
-
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'menus_specials';
-
-    protected $primaryKey = 'special_id';
-
-    protected $fillable = [
-        'menu_id', 'start_date',
-        'end_date', 'special_price', 'type',
-        'validity', 'recurring_every',
-        'recurring_from', 'recurring_to',
-        'special_status',
-    ];
-
-    protected $casts = [
-        'menu_id' => 'integer',
-        'start_date' => 'datetime',
-        'end_date' => 'datetime',
-        'special_price' => 'float',
-        'recurring_from' => 'time',
-        'recurring_to' => 'time',
-        'recurring_every' => 'array',
-    ];
 
     public static function getRecurringEveryOptions(): array
     {
@@ -141,5 +126,18 @@ class MenuSpecial extends Model
         }
 
         return $price - (($price / 100) * round($this->special_price));
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'menu_id' => 'integer',
+            'start_date' => 'datetime',
+            'end_date' => 'datetime',
+            'special_price' => 'float',
+            'recurring_from' => 'time',
+            'recurring_to' => 'time',
+            'recurring_every' => 'array',
+        ];
     }
 }

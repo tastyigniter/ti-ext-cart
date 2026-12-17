@@ -16,8 +16,8 @@ class MenuOptionFactory extends Factory
     public function definition(): array
     {
         return [
-            'option_name' => $this->faker->word,
-            'display_type' => $this->faker->randomElement(['select', 'radio', 'checkbox', 'quantity']),
+            'option_name' => fake()->word,
+            'display_type' => fake()->randomElement(['select', 'radio', 'checkbox', 'quantity']),
         ];
     }
 }

@@ -10,6 +10,7 @@ use Igniter\Flame\Database\Model;
 use Igniter\Local\Models\Concerns\Locationable;
 use Igniter\Local\Models\Location;
 use Igniter\System\Models\Concerns\Switchable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Support\Carbon;
 
 /**
@@ -30,6 +31,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @mixin Model
  */
+#[Table(name: 'mealtimes', key: 'mealtime_id')]
 class Mealtime extends Model
 {
     use HasFactory;
@@ -39,27 +41,6 @@ class Mealtime extends Model
     public const string LOCATIONABLE_RELATION = 'locations';
 
     public const string SWITCHABLE_COLUMN = 'mealtime_status';
-
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'mealtimes';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'mealtime_id';
-
-    protected $casts = [
-        'start_time' => 'time',
-        'end_time' => 'time',
-        'start_at' => 'datetime',
-        'end_at' => 'datetime',
-        'recurring_every' => 'array',
-        'recurring_from' => 'time',
-        'recurring_to' => 'time',
-        'mealtime_status' => 'boolean',
-    ];
 
     public $relation = [
         'morphToMany' => [
@@ -140,5 +121,19 @@ class Mealtime extends Model
                     now()->setTimeFromTimeString($this->end_time)->isoFormat(lang('system::lang.moment.time_format')),
                 );
         }
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'start_time' => 'time',
+            'end_time' => 'time',
+            'start_at' => 'datetime',
+            'end_at' => 'datetime',
+            'recurring_every' => 'array',
+            'recurring_from' => 'time',
+            'recurring_to' => 'time',
+            'mealtime_status' => 'boolean',
+        ];
     }
 }
