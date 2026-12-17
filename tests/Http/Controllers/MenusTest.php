@@ -13,6 +13,26 @@ it('loads menus page', function(): void {
         ->assertOk();
 });
 
+it('suggests importing the menu when the list is empty', function(): void {
+    Menu::query()->delete();
+
+    actingAsSuperUser()
+        ->get(route('igniter.cart.menus'))
+        ->assertOk()
+        ->assertSee('data-menu-import-suggestion', false)
+        ->assertSee(lang('igniter.cart::default.menus.text_import_suggestion'))
+        ->assertSee(admin_url('igniterlabs/importexport/import_export'));
+});
+
+it('hides the menu import suggestion once records exist', function(): void {
+    Menu::factory()->create();
+
+    actingAsSuperUser()
+        ->get(route('igniter.cart.menus'))
+        ->assertOk()
+        ->assertDontSee('data-menu-import-suggestion', false);
+});
+
 it('loads create menu page', function(): void {
     actingAsSuperUser()
         ->get(route('igniter.cart.menus', ['slug' => 'create']))
