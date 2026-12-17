@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Igniter\Cart\Models;
 
 use Igniter\Flame\Database\Model;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutIncrementing;
 use Illuminate\Support\Carbon;
 
 /**
@@ -17,15 +19,11 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @mixin Model
  */
+#[Table(name: 'igniter_cart_cart', key: 'identifier')]
+#[WithoutIncrementing]
 class Cart extends Model
 {
-    protected $table = 'igniter_cart_cart';
-
     protected static $unguarded = true;
-
-    protected $primaryKey = 'identifier';
-
-    public $incrementing = false;
 
     public $timestamps = true;
 }

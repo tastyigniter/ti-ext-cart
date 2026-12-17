@@ -18,7 +18,7 @@ class MenuSpecialFactory extends Factory
     {
         return [
             'menu_id' => Menu::factory(),
-            'special_price' => $this->faker->randomFloat(),
+            'special_price' => fake()->randomFloat(),
             'type' => 'F',
             'validity' => 'forever',
             'special_status' => 1,

@@ -7,6 +7,7 @@ namespace Igniter\Cart\Models;
 use Igniter\Flame\Database\Model;
 use Igniter\Flame\Database\Relations\BelongsTo;
 use Igniter\Flame\Database\Relations\HasMany;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -29,25 +30,10 @@ use Illuminate\Database\Eloquent\Collection;
  * @method static HasMany|OrderMenuOptionValue menu_options()
  * @mixin Model
  */
+#[Table(name: 'order_menus', key: 'order_menu_id')]
 class OrderMenu extends Model
 {
-    protected $table = 'order_menus';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'order_menu_id';
-
     public $guarded = [];
-
-    protected $casts = [
-        'order_id' => 'integer',
-        'menu_id' => 'integer',
-        'quantity' => 'integer',
-        'price' => 'float',
-        'subtotal' => 'float',
-        'option_values' => 'array',
-    ];
 
     public $relation = [
         'belongsTo' => [
@@ -58,4 +44,16 @@ class OrderMenu extends Model
             'menu_options' => OrderMenuOptionValue::class,
         ],
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'order_id' => 'integer',
+            'menu_id' => 'integer',
+            'quantity' => 'integer',
+            'price' => 'float',
+            'subtotal' => 'float',
+            'option_values' => 'array',
+        ];
+    }
 }

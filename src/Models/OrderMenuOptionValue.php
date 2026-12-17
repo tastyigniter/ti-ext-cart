@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\Cart\Models;
 
 use Igniter\Flame\Database\Model;
+use Illuminate\Database\Eloquent\Attributes\Table;
 
 /**
  * OrderMenuOptionValue Model
@@ -21,27 +22,12 @@ use Igniter\Flame\Database\Model;
  * @property-read mixed $order_option_category
  * @mixin Model
  */
+#[Table(name: 'order_menu_options', key: 'order_option_id')]
 class OrderMenuOptionValue extends Model
 {
-    protected $table = 'order_menu_options';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'order_option_id';
-
     public $guarded = [];
 
     public $appends = ['order_option_category'];
-
-    protected $casts = [
-        'order_menu_id' => 'integer',
-        'menu_option_id' => 'integer',
-        'menu_option_value_id' => 'integer',
-        'quantity' => 'integer',
-        'order_option_price' => 'float',
-        'free_qty' => 'integer',
-    ];
 
     public $relation = [
         'belongsTo' => [
@@ -56,5 +42,17 @@ class OrderMenuOptionValue extends Model
     {
         return $this->menu_option->option_name
             ?? lang('igniter.cart::default.orders.text_deleted_option');
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'order_menu_id' => 'integer',
+            'menu_option_id' => 'integer',
+            'menu_option_value_id' => 'integer',
+            'quantity' => 'integer',
+            'order_option_price' => 'float',
+            'free_qty' => 'integer',
+        ];
     }
 }

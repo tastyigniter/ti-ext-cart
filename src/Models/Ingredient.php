@@ -12,6 +12,8 @@ use Igniter\Flame\Database\Model;
 use Igniter\Local\Models\Concerns\Locationable;
 use Igniter\Local\Models\Location;
 use Igniter\System\Models\Concerns\Switchable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
@@ -37,6 +39,8 @@ use Illuminate\Support\Carbon;
  * @property-read int|null $media_count
  * @mixin Model
  */
+#[Unguarded]
+#[Table(name: 'ingredients', key: 'ingredient_id')]
 class Ingredient extends Model
 {
     use HasFactory;
@@ -46,22 +50,6 @@ class Ingredient extends Model
     use Switchable;
 
     public const string LOCATIONABLE_RELATION = 'locations';
-
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'ingredients';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'ingredient_id';
-
-    protected $guarded = [];
-
-    protected $casts = [
-        'is_allergen' => 'boolean',
-    ];
 
     public $relation = [
         'morphToMany' => [
@@ -145,5 +133,12 @@ class Ingredient extends Model
         $locationId = is_numeric($location) ? (int)$location : $location->getKey();
 
         return $this->locations->contains(fn(Location $model): bool => $model->getKey() === $locationId);
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'is_allergen' => 'boolean',
+        ];
     }
 }

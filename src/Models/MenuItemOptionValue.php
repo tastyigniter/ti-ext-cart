@@ -8,6 +8,8 @@ use Igniter\Cart\Models\Casts\CurrencyAmount;
 use Igniter\Flame\Database\Factories\HasFactory;
 use Igniter\Flame\Database\Model;
 use Igniter\Flame\Database\Traits\Validation;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Support\Carbon;
 
 /**
@@ -28,6 +30,8 @@ use Illuminate\Support\Carbon;
  * @property-read mixed $price
  * @mixin Model
  */
+#[Fillable(['menu_option_id', 'option_value_id', 'override_price', 'priority', 'is_default', 'free_quantity'])]
+#[Table(name: 'menu_item_option_values', key: 'menu_option_value_id')]
 class MenuItemOptionValue extends Model
 {
     use HasFactory;
@@ -35,29 +39,7 @@ class MenuItemOptionValue extends Model
 
     protected static $optionValuesCollection;
 
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'menu_item_option_values';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'menu_option_value_id';
-
-    protected $fillable = ['menu_option_id', 'option_value_id', 'override_price', 'priority', 'is_default', 'free_quantity'];
-
     public $appends = ['name', 'price'];
-
-    protected $casts = [
-        'menu_option_value_id' => 'integer',
-        'menu_option_id' => 'integer',
-        'option_value_id' => 'integer',
-        'override_price' => CurrencyAmount::class,
-        'priority' => 'integer',
-        'is_default' => 'boolean',
-        'free_quantity' => 'integer',
-    ];
 
     public $relation = [
         'belongsTo' => [
@@ -111,5 +93,18 @@ class MenuItemOptionValue extends Model
             $displayType === 'checkbox' => min((int) $value, 1),
             default => (int) $value,
         };
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'menu_option_value_id' => 'integer',
+            'menu_option_id' => 'integer',
+            'option_value_id' => 'integer',
+            'override_price' => CurrencyAmount::class,
+            'priority' => 'integer',
+            'is_default' => 'boolean',
+            'free_quantity' => 'integer',
+        ];
     }
 }

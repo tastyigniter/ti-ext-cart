@@ -11,6 +11,8 @@ use Igniter\Flame\Database\Factories\HasFactory;
 use Igniter\Flame\Database\Model;
 use Igniter\Flame\Database\Traits\Sortable;
 use Igniter\Flame\Database\Traits\Validation;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -33,6 +35,8 @@ use Illuminate\Database\Eloquent\Collection;
  * @property-read Collection<int, Ingredient> $ingredients
  * @mixin Model
  */
+#[Fillable(['option_id', 'name', 'sku', 'price', 'ingredients', 'priority'])]
+#[Table(name: 'menu_option_values', key: 'option_value_id')]
 class MenuOptionValue extends Model
 {
     use ConsumesIngredients;
@@ -44,25 +48,6 @@ class MenuOptionValue extends Model
     use Validation;
 
     protected static $ingredientOptionsCache;
-
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'menu_option_values';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'option_value_id';
-
-    protected $fillable = ['option_id', 'name', 'sku', 'price', 'ingredients', 'priority'];
-
-    protected $casts = [
-        'option_value_id' => 'integer',
-        'option_id' => 'integer',
-        'price' => CurrencyAmount::class,
-        'priority' => 'integer',
-    ];
 
     public $relation = [
         'belongsTo' => [
@@ -135,5 +120,15 @@ class MenuOptionValue extends Model
     public function addMenuAllergens(array $allergenIds = []): void
     {
         $this->syncIngredientUsage($allergenIds);
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'option_value_id' => 'integer',
+            'option_id' => 'integer',
+            'price' => CurrencyAmount::class,
+            'priority' => 'integer',
+        ];
     }
 }

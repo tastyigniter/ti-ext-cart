@@ -46,9 +46,9 @@ it('checks if menu option values are added correctly', function(): void {
     $menuOption = MenuOption::factory()->create();
 
     expect($menuOption->addOptionValues([
-        ['option_value_id' => 1, 'price' => 10.00],
-        ['option_value_id' => 2, 'price' => 15.00],
-        ['option_value_id' => 3, 'price' => 20.00],
+        ['option_value_id' => 1, 'name' => 'Value 1', 'price' => 10.00],
+        ['option_value_id' => 2, 'name' => 'Value 2', 'price' => 15.00],
+        ['option_value_id' => 3, 'name' => 'Value 3', 'price' => 20.00],
     ]))->toBe(3);
 });
 
@@ -56,9 +56,9 @@ it('adds values to menu options on save correctly', function(): void {
     $menuOption = MenuOption::factory()->create();
 
     $menuOption->values = [
-        ['option_value_id' => 1, 'price' => 10.00],
-        ['option_value_id' => 2, 'price' => 15.00],
-        ['option_value_id' => 3, 'price' => 20.00],
+        ['option_value_id' => 1, 'name' => 'Value 1', 'price' => 10.00],
+        ['option_value_id' => 2, 'name' => 'Value 2', 'price' => 15.00],
+        ['option_value_id' => 3, 'name' => 'Value 3', 'price' => 20.00],
     ];
 
     $menuOption->save();

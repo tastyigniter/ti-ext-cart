@@ -18,8 +18,8 @@ class MenuItemOptionFactory extends Factory
     {
         return [
             'option_id' => MenuOption::factory(),
-            'menu_id' => $this->faker->randomNumber(8),
-            'is_required' => $this->faker->boolean,
+            'menu_id' => fake()->randomNumber(8),
+            'is_required' => fake()->boolean,
             'min_selected' => 0,
             'max_selected' => 0,
         ];

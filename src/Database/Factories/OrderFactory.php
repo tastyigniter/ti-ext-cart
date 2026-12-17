@@ -17,22 +17,22 @@ class OrderFactory extends Factory
     public function definition(): array
     {
         return [
-            'customer_id' => $this->faker->randomNumber(8),
-            'first_name' => $this->faker->firstName,
-            'last_name' => $this->faker->lastName,
-            'email' => $this->faker->email,
-            'telephone' => $this->faker->phoneNumber,
+            'customer_id' => fake()->randomNumber(8),
+            'first_name' => fake()->firstName,
+            'last_name' => fake()->lastName,
+            'email' => fake()->email,
+            'telephone' => fake()->phoneNumber,
             'location_id' => Location::factory(),
-            'address_id' => $this->faker->randomNumber(8),
-            'total_items' => $this->faker->randomNumber(2),
+            'address_id' => fake()->randomNumber(8),
+            'total_items' => fake()->randomNumber(2),
             'cart' => '',
-            'comment' => $this->faker->sentence,
+            'comment' => fake()->sentence,
             'payment' => 'Cash',
             'order_type' => 'delivery',
-            'order_date' => $this->faker->dateTimeBetween('-1 year', 'now'),
-            'order_time' => $this->faker->time(),
-            'order_total' => $this->faker->randomFloat(2, 10, 100),
-            'status_id' => $this->faker->randomNumber(8),
+            'order_date' => fake()->dateTimeBetween('-1 year', 'now'),
+            'order_time' => fake()->time(),
+            'order_total' => fake()->randomFloat(2, 10, 100),
+            'status_id' => fake()->randomNumber(8),
         ];
     }
 }

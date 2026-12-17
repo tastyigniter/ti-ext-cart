@@ -7,6 +7,9 @@ namespace Igniter\Cart\Models;
 use Igniter\Flame\Database\Factories\HasFactory;
 use Igniter\Flame\Database\Model;
 use Igniter\User\Models\User;
+use Illuminate\Database\Eloquent\Attributes\Appends;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Support\Carbon;
 
 /**
@@ -25,26 +28,12 @@ use Illuminate\Support\Carbon;
  * @property-read mixed $state_text
  * @mixin Model
  */
+#[Appends(['staff_name', 'state_text', 'created_at_since'])]
+#[Unguarded]
+#[Table(name: 'stock_history')]
 class StockHistory extends Model
 {
     use HasFactory;
-
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'stock_history';
-
-    protected $casts = [
-        'stock_id' => 'integer',
-        'user_id' => 'integer',
-        'order_id' => 'integer',
-        'quantity' => 'integer',
-        'occurred_at' => 'datetime',
-    ];
-
-    protected $guarded = [];
-
-    protected $appends = ['staff_name', 'state_text', 'created_at_since'];
 
     public $relation = [
         'belongsTo' => [
@@ -82,5 +71,16 @@ class StockHistory extends Model
     public function getCreatedAtSinceAttribute(): ?string
     {
         return $this->created_at ? time_elapsed($this->created_at) : null;
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'stock_id' => 'integer',
+            'user_id' => 'integer',
+            'order_id' => 'integer',
+            'quantity' => 'integer',
+            'occurred_at' => 'datetime',
+        ];
     }
 }

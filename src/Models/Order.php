@@ -29,6 +29,8 @@ use Igniter\User\Models\Address;
 use Igniter\User\Models\Concerns\Assignable;
 use Igniter\User\Models\Concerns\HasCustomer;
 use Igniter\User\Models\Customer;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -92,6 +94,8 @@ use Override;
  * @method static Builder<static>|OrderMenuOptionValue menu_options()
  * @mixin Model
  */
+#[Hidden(['cart'])]
+#[Table(name: 'orders', key: 'order_id')]
 class Order extends Model
 {
     use Assignable;
@@ -108,39 +112,13 @@ class Order extends Model
 
     public const string COLLECTION = 'collection';
 
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'orders';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'order_id';
-
     public $timestamps = true;
 
     protected $timeFormat = 'H:i';
 
     public $guarded = ['ip_address', 'user_agent', 'hash', 'total_items', 'order_total', 'invoice_prefix', 'invoice_date'];
 
-    protected $hidden = ['cart'];
-
     public $appends = ['customer_name', 'order_type_name', 'order_date_time', 'formatted_address'];
-
-    protected $casts = [
-        'customer_id' => 'integer',
-        'location_id' => 'integer',
-        'address_id' => 'integer',
-        'total_items' => 'integer',
-        'cart' => 'array',
-        'order_date' => 'date',
-        'order_time' => 'time',
-        'order_total' => 'float',
-        'notify' => 'boolean',
-        'processed' => 'boolean',
-        'order_time_is_asap' => 'boolean',
-    ];
 
     public $relation = [
         'belongsTo' => [
@@ -504,5 +482,22 @@ class Order extends Model
         $this->fireEvent('model.mailGetData', [&$data]);
 
         return $data;
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'customer_id' => 'integer',
+            'location_id' => 'integer',
+            'address_id' => 'integer',
+            'total_items' => 'integer',
+            'cart' => 'array',
+            'order_date' => 'date',
+            'order_time' => 'time',
+            'order_total' => 'float',
+            'notify' => 'boolean',
+            'processed' => 'boolean',
+            'order_time_is_asap' => 'boolean',
+        ];
     }
 }
