@@ -6,6 +6,7 @@ namespace Igniter\Cart\Http\Middleware;
 
 use Closure;
 use Igniter\Admin\Classes\AdminController;
+use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Local\Facades\Location;
 use Igniter\Local\Models\Location as LocationModel;
 use Igniter\User\Facades\AdminAuth;
@@ -15,6 +16,10 @@ class InjectStatusWorkflow
 {
     public function handle($request, Closure $next)
     {
+        if (!Igniter::runningInAdmin()) {
+            return $next($request);
+        }
+
         $response = $next($request);
 
         if (!$this->shouldInjectOrderWorkflow($request)) {
