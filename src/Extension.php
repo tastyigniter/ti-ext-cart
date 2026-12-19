@@ -57,7 +57,6 @@ use Igniter\Cart\Models\StockHistory;
 use Igniter\Cart\Notifications\OrderCreatedNotification;
 use Igniter\Cart\OrderTypes\Collection;
 use Igniter\Cart\OrderTypes\Delivery;
-use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Local\Models\Location as LocationModel;
 use Igniter\System\Classes\BaseExtension;
 use Igniter\System\Models\Settings;
@@ -523,11 +522,10 @@ class Extension extends BaseExtension
 
     protected function registerMiddlewares(): void
     {
-        if (Igniter::runningInAdmin()) {
-            $this->app['router']->pushMiddlewareToGroup('igniter', InjectStatusWorkflow::class);
-        } else {
-            $this->app['router']->pushMiddlewareToGroup('igniter', CartMiddleware::class);
-        }
+        // Both are always added and each checks the request it handles: long-running
+        // workers boot once, without knowing whether later requests are for the admin area.
+        $this->app['router']->pushMiddlewareToGroup('igniter', InjectStatusWorkflow::class);
+        $this->app['router']->pushMiddlewareToGroup('igniter', CartMiddleware::class);
     }
 
     public function registerOnboardingSteps(): array

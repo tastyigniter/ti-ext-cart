@@ -8,6 +8,7 @@ use Igniter\Cart\CartContent;
 use Igniter\Cart\Facades\Cart;
 use Igniter\Cart\Http\Middleware\CartMiddleware;
 use Igniter\Cart\Models\CartSettings;
+use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Local\Facades\Location;
 use Igniter\Local\Models\Location as LocationModel;
 use Igniter\User\Facades\Auth;
@@ -21,6 +22,17 @@ it('handles request with location', function(): void {
     Location::shouldReceive('current')->andReturn($locationMock);
     Location::shouldReceive('getId')->andReturn(1);
     Cart::shouldReceive('instance')->with('location-1');
+
+    $middleware = new CartMiddleware;
+    $response = $middleware->handle(new Request, fn(): true => true);
+
+    expect($response)->toBeTrue();
+});
+
+it('skips admin requests', function(): void {
+    Igniter::partialMock()->shouldReceive('runningInAdmin')->andReturnTrue();
+    Location::shouldReceive('current')->never();
+    Cart::expects('instance')->never();
 
     $middleware = new CartMiddleware;
     $response = $middleware->handle(new Request, fn(): true => true);
