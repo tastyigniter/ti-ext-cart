@@ -20,9 +20,11 @@ use stdClass;
 
 class OrderPerTimeslotLimitReached
 {
-    protected static $ordersCache = [];
+    /** Request attribute holding this request's orders, keyed by location and date. */
+    protected const string ORDERS_ATTRIBUTE = 'igniter.cart.timeslot_limit.orders';
 
-    protected static $menusCache = [];
+    /** Request attribute holding this request's menu categories, keyed by menu. */
+    protected const string MENUS_ATTRIBUTE = 'igniter.cart.timeslot_limit.menus';
 
     public function subscribe(Dispatcher $events): void
     {
@@ -104,10 +106,15 @@ class OrderPerTimeslotLimitReached
         }
     }
 
+    /**
+     * Forget the orders and menu categories looked up during this request. They are kept on the
+     * request: the listener lives as long as the process, which in long-running workers such as
+     * Octane serves many requests, while orders are placed and menus change between them.
+     */
     public static function clearInternalCache(): void
     {
-        self::$ordersCache = [];
-        self::$menusCache = [];
+        request()->attributes->remove(self::ORDERS_ATTRIBUTE);
+        request()->attributes->remove(self::MENUS_ATTRIBUTE);
     }
 
     protected function passesTimeslotLimits(
@@ -252,14 +259,17 @@ class OrderPerTimeslotLimitReached
 
     protected function getOrders(string $date)
     {
-        if (array_has(self::$ordersCache, $date)) {
-            return self::$ordersCache[$date];
+        $locationId = Location::getId();
+        $key = $locationId.'|'.$date;
+        $cache = request()->attributes->get(self::ORDERS_ATTRIBUTE, []);
+        if (array_key_exists($key, $cache)) {
+            return $cache[$key];
         }
 
         $result = Order::query()
             ->with(['menus', 'menu_options'])
             ->select('order_id', 'order_type', 'order_time')
-            ->where('location_id', Location::getId())
+            ->where('location_id', $locationId)
             ->where('order_date', $date)
             ->whereIn('status_id', array_merge(
                 [setting('default_order_status', -1)],
@@ -273,17 +283,24 @@ class OrderPerTimeslotLimitReached
                 'menus' => $order->getOrderMenus(),
             ]);
 
-        return self::$ordersCache[$date] = $result;
+        $cache[$key] = $result;
+        request()->attributes->set(self::ORDERS_ATTRIBUTE, $cache);
+
+        return $result;
     }
 
     protected function getMenuCategories(int|string $menuId)
     {
-        if (array_has(self::$menusCache, $menuId)) {
-            return self::$menusCache[$menuId];
+        $cache = request()->attributes->get(self::MENUS_ATTRIBUTE, []);
+        if (array_key_exists($menuId, $cache)) {
+            return $cache[$menuId];
         }
 
         $result = Menu::query()->firstWhere('menu_id', $menuId)?->categories()->pluck('categories.category_id');
 
-        return self::$menusCache[$menuId] = $result;
+        $cache[$menuId] = $result;
+        request()->attributes->set(self::MENUS_ATTRIBUTE, $cache);
+
+        return $result;
     }
 }
