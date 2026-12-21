@@ -58,7 +58,7 @@ it('terminates with abandoned cart and authenticated user', function(): void {
     Auth::shouldReceive('check')->andReturn(true);
     Cart::shouldReceive('content')->andReturn(new CartContent(['item']));
     Auth::shouldReceive('getUser')->andReturn($userMock);
-    Cart::shouldReceive('store')->with(1);
+    Cart::expects('store')->with(1);
 
     $middleware = new CartMiddleware;
     expect($middleware->terminate(new Request, new Response))->toBeNull();
@@ -90,4 +90,22 @@ it('terminates with abandoned cart, authenticated user but empty cart', function
 
     $middleware = new CartMiddleware;
     expect($middleware->terminate(new Request, new Response))->toBeNull();
+});
+
+it("stores the cart of a worker's first request when abandoned carts are kept", function(): void {
+    CartSettings::set('abandoned_cart', true);
+
+    $userMock = Mockery::mock(User::class);
+    $userMock->shouldReceive('getKey')->andReturn(1);
+    Auth::shouldReceive('check')->andReturn(true);
+    Auth::shouldReceive('getUser')->andReturn($userMock);
+    Cart::shouldReceive('content')->andReturn(new CartContent(['item']));
+    Cart::expects('store')->with(1);
+
+    // The setting is read when the request ends. It was copied into config when the cart was
+    // first built, which in long-running workers such as Octane left this request's config a
+    // request behind
+    config(['igniter-cart.abandonedCart' => false]);
+
+    (new CartMiddleware)->terminate(new Request, new Response);
 });

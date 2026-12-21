@@ -14,6 +14,7 @@ use Igniter\Cart\Concerns\ActsAsItemable;
 use Igniter\Cart\Exceptions\InvalidRowIDException;
 use Igniter\Cart\Exceptions\UnknownModelException;
 use Igniter\Cart\Models\Cart as CartModel;
+use Igniter\Cart\Models\CartSettings;
 use Igniter\Cart\Models\Menu;
 use Igniter\Local\Facades\Location;
 use Igniter\Local\Models\Location as LocationModel;
@@ -560,20 +561,35 @@ it('ignores a stored cart whose data is not an array', function(): void {
         ->and(CartModel::query()->where('identifier', 789)->exists())->toBeTrue();
 });
 
-it('keeps session when destroyOnLogout is false', function(): void {
-    config(['igniter-cart.destroyOnLogout' => false]);
+it('keeps the cart through the callback when the cart is not destroyed on logout', function(): void {
+    CartSettings::set('destroy_on_logout', false);
+    $this->cart->add(['id' => 1, 'name' => 'Test Item', 'price' => 10.00], 1);
 
-    $result = $this->cart->keepSession(fn(): string => 'callback result');
+    $result = $this->cart->keepSession(function(): string {
+        session()->flush();
 
-    expect($result)->toBe('callback result');
+        return 'callback result';
+    });
+
+    expect($result)->toBe('callback result')
+        ->and($this->cart->content())->toHaveCount(1);
 });
 
-it('does not keep session when destroyOnLogout is true', function(): void {
-    config(['igniter-cart.destroyOnLogout' => true]);
+it('lets the callback clear the cart when the cart is destroyed on logout', function(): void {
+    // Read from the settings at the time: config set when the cart was first built would be stale
+    // in long-running workers such as Octane
+    config(['igniter-cart.destroyOnLogout' => false]);
+    CartSettings::set('destroy_on_logout', true);
+    $this->cart->add(['id' => 1, 'name' => 'Test Item', 'price' => 10.00], 1);
 
-    $result = $this->cart->keepSession(fn(): string => 'callback result');
+    $result = $this->cart->keepSession(function(): string {
+        session()->flush();
 
-    expect($result)->toBe('callback result');
+        return 'callback result';
+    });
+
+    expect($result)->toBe('callback result')
+        ->and($this->cart->content())->toHaveCount(0);
 });
 
 it('throws exception when model class does not exists', function(): void {

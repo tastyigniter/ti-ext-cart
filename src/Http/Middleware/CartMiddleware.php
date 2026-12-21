@@ -6,6 +6,7 @@ namespace Igniter\Cart\Http\Middleware;
 
 use Closure;
 use Igniter\Cart\Facades\Cart;
+use Igniter\Cart\Models\CartSettings;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Local\Facades\Location;
 use Igniter\User\Facades\Auth;
@@ -27,7 +28,7 @@ class CartMiddleware
 
     public function terminate($request, $response): void
     {
-        if (config('igniter-cart.abandonedCart')) {
+        if (CartSettings::get('abandoned_cart')) {
             $this->storeUserCart();
         }
     }
