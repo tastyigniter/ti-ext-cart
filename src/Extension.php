@@ -483,10 +483,6 @@ class Extension extends BaseExtension
     protected function registerCart(): void
     {
         $this->app->singleton('cart', function(Application $app): Cart {
-            $this->app['config']->set('igniter-cart.model', Models\Cart::class);
-            $this->app['config']->set('igniter-cart.abandonedCart', CartSettings::get('abandoned_cart'));
-            $this->app['config']->set('igniter-cart.destroyOnLogout', CartSettings::get('destroy_on_logout'));
-
             $this->app['events']->dispatch('cart.beforeRegister', [$this]);
 
             $instance = new Cart($app['session'], $app['events']);
