@@ -87,3 +87,16 @@ it('configures menu option value model correctly', function(): void {
         ->and($menuOptionValue->timestamps)->toBeFalse()
         ->and($menuOptionValue->getMorphClass())->toBe('menu_option_values');
 });
+
+it('reads the ingredient options again on the next request', function(): void {
+    // The old cache read again while it was empty, so start with one ingredient.
+    Ingredient::factory()->create();
+    $before = (new MenuOptionValue)->getIngredientsOptions();
+    $ingredient = Ingredient::factory()->create(['name' => 'Octane check']);
+
+    // What Laravel Octane does between two requests.
+    app()->forgetScopedInstances();
+
+    expect((new MenuOptionValue)->getIngredientsOptions())->toHaveKey($ingredient->getKey())
+        ->and($before)->not->toHaveKey($ingredient->getKey());
+});
