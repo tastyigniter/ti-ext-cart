@@ -12,6 +12,26 @@ it('loads categories page', function(): void {
         ->assertOk();
 });
 
+it('suggests importing the menu when the list is empty', function(): void {
+    Category::query()->delete();
+
+    actingAsSuperUser()
+        ->get(route('igniter.cart.categories'))
+        ->assertOk()
+        ->assertSee('data-menu-import-suggestion', false)
+        ->assertSee(lang('igniter.cart::default.menus.text_import_suggestion'))
+        ->assertSee(admin_url('igniterlabs/importexport/import_export'));
+});
+
+it('hides the menu import suggestion once records exist', function(): void {
+    Category::factory()->create();
+
+    actingAsSuperUser()
+        ->get(route('igniter.cart.categories'))
+        ->assertOk()
+        ->assertDontSee('data-menu-import-suggestion', false);
+});
+
 it('loads create category page', function(): void {
     actingAsSuperUser()
         ->get(route('igniter.cart.categories', ['slug' => 'create']))

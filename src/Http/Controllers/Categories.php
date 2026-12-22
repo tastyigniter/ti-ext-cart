@@ -8,12 +8,15 @@ use Igniter\Admin\Classes\AdminController;
 use Igniter\Admin\Facades\AdminMenu;
 use Igniter\Admin\Http\Actions\FormController;
 use Igniter\Admin\Http\Actions\ListController;
+use Igniter\Cart\Http\Controllers\Concerns\SuggestsMenuImport;
 use Igniter\Cart\Http\Requests\CategoryRequest;
 use Igniter\Cart\Models\Category;
 use Igniter\Local\Http\Actions\LocationAwareController;
 
 class Categories extends AdminController
 {
+    use SuggestsMenuImport;
+
     public array $implement = [
         ListController::class,
         FormController::class,

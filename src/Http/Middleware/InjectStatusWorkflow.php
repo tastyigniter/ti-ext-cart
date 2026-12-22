@@ -42,6 +42,7 @@ class InjectStatusWorkflow
         return $enableWorkflow
             && $request->isMethod('GET')
             && $request->route()?->getController() instanceof AdminController
+            && AdminAuth::user()?->hasPermission('Admin.Orders')
             && (!$limitUsers || in_array(AdminAuth::getUser()?->getKey(), $limitUsers));
     }
 

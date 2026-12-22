@@ -655,9 +655,9 @@ class Cart
     protected function fireEvent(string $name, $payload = null)
     {
         if (is_null($payload)) {
-            return $this->events->fire('cart.'.$name, [$this]);
+            return $this->events->dispatch('cart.'.$name, [$this]);
         }
 
-        return $this->events->fire('cart.'.$name, [$this, $payload]);
+        return $this->events->dispatch('cart.'.$name, [$this, $payload]);
     }
 }
