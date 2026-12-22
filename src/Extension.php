@@ -101,8 +101,6 @@ class Extension extends BaseExtension
 
     public array $singletons = [
         CartConditionManager::class,
-        CartManager::class,
-        OrderManager::class,
     ];
 
     protected $subscribe = [
@@ -113,6 +111,11 @@ class Extension extends BaseExtension
     public function register(): void
     {
         parent::register();
+
+        // Scoped, not singletons: they capture the customer, cart and location of the request
+        // they are made in, so under Laravel Octane each request needs its own (see TI-07).
+        $this->app->scoped(CartManager::class);
+        $this->app->scoped(OrderManager::class);
 
         $this->mergeConfigFrom(__DIR__.'/../config/cart.php', 'igniter-cart');
 
@@ -482,7 +485,8 @@ class Extension extends BaseExtension
 
     protected function registerCart(): void
     {
-        $this->app->singleton('cart', function(Application $app): Cart {
+        // Scoped: the cart belongs to the request's session (see TI-07).
+        $this->app->scoped('cart', function(Application $app): Cart {
             $this->app['events']->dispatch('cart.beforeRegister', [$this]);
 
             $instance = new Cart($app['session'], $app['events']);
