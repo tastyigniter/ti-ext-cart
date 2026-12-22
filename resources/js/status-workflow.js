@@ -1,26 +1,168 @@
 /*
- * Status workflow plugin
+ * Status workflow widget
  *
  * Data attributes:
- * - data-control="status-workflow" - enables the plugin on an element
+ * - data-control="status-workflow" - enables the widget on an element
  */
-
-+function ($) {
+;(function () {
     "use strict";
 
-    // FIELD STATUSWORKFLOW CLASS DEFINITION
-    // ============================
+    const {data: getData} = ti.utils
 
-    var StatusWorkflow = function (element, options) {
-        this.options = options
-        this.$el = $(element)
-        this.$modalTemplate = $('[data-status-workflow-modal-template]', this.$el)
-        this.workflowQueue = []
-        this.activeStatus = null
+    class StatusWorkflow {
+        constructor(element, options) {
+            this.el = element
+            this.options = options
+            this.modalTemplate = this.el.querySelector('[data-status-workflow-modal-template]')
+            this.workflowQueue = {}
+            this.activeOrder = null
 
-        // Init
-        this.init()
-        this.initChannel()
+            this.init()
+            this.initChannel()
+        }
+
+        init() {
+        }
+
+        initChannel() {
+            if (typeof Broadcast === 'undefined') {
+                console.warn('Broadcast is not defined, ensure Broadcast Events extension is set up correctly.')
+                return
+            }
+
+            (this.options.locations || []).forEach((id) => {
+                Broadcast.channel('igniter.order-placed.'+id)
+                    .listen('.cart.order-placed', (order) => this.toggleModal(order))
+            })
+        }
+
+        toggleModal(order) {
+            this.workflowQueue[order.id] = order
+
+            if (!this.modalTemplate) {
+                console.warn('Order status workflow modal template not found.')
+                return
+            }
+
+            if (this.activeOrder) {
+                // Modal is already open, do not show it again
+                return
+            }
+
+            const modalSelector = this.options.modalSelector.replace('{id}', order.id)
+            if (document.querySelector(modalSelector)) {
+                // Modal already exists, dont show it
+                return
+            }
+
+            const modalHtml = this.modalTemplate.innerHTML.replace(/\{\w+\}/g, (key) => {
+                key = key.slice(1, -1).trim()
+                return order[key] || key
+            })
+
+            this.el.insertAdjacentHTML('afterend', modalHtml)
+
+            const modalEl = document.querySelector(modalSelector)
+            ti.on(modalEl, 'click', '[data-status-workflow-control]', (event, target) => this.onControlClick(event, target))
+            ti.on(modalEl, 'hidden.bs.modal', (event) => this.onModalHidden(event))
+            ti.on(modalEl, 'shown.bs.modal', (event) => this.onModalShown(event))
+
+            bootstrap.Modal.getOrCreateInstance(modalEl, {backdrop: 'static', keyboard: false}).show()
+
+            this.activeOrder = order
+            delete this.workflowQueue[order.id]
+        }
+
+        onModalHidden(event) {
+            const modalEl = event.currentTarget
+            const modal = bootstrap.Modal.getInstance(modalEl)
+            if (modal) modal.dispose()
+            ti.off(modalEl)
+            modalEl.remove()
+
+            this.activeOrder = null
+
+            // Trigger next order in the queue if available
+            const nextOrderId = Object.keys(this.workflowQueue)[0]
+            if (nextOrderId !== undefined) {
+                this.toggleModal(this.workflowQueue[nextOrderId])
+            }
+        }
+
+        onModalShown(event) {
+        }
+
+        setButtonsDisabled(modalEl, disabled) {
+            modalEl.querySelectorAll('.modal-footer button').forEach((button) => button.disabled = disabled)
+        }
+
+        processAction(modalEl, action, data) {
+            if (!this.activeOrder) {
+                console.warn('No active order to process action on.')
+                return
+            }
+
+            if (!this.options.actionUrl) {
+                console.warn('Action URL is not defined in options.')
+                return
+            }
+
+            const actionUrl = this.options.actionUrl
+                .replace('{action}', action)
+                .replace('{id}', this.activeOrder.id)
+
+            ti.request(modalEl, {
+                url: actionUrl,
+                data: data,
+                // Posts to a controller action, not an AJAX handler: blank the handler header
+                // so the admin controller runs the action instead of looking up a handler
+                headers: {'X-IGNITER-REQUEST-HANDLER': ''},
+                success: (data, status, response) => {
+                    ti.flashMessage({class: 'success', text: data.message})
+                    bootstrap.Modal.getOrCreateInstance(modalEl).hide()
+                },
+                error: (response, status, error) => {
+                    const json = response.responseJSON
+                    if (json?.message) {
+                        ti.flashMessage({class: 'danger', text: json.message})
+                    } else if (json?.X_IGNITER_FLASH_MESSAGES) {
+                        json.X_IGNITER_FLASH_MESSAGES.forEach((message) => {
+                            ti.flashMessage({class: 'danger', text: message.text})
+                        })
+                    } else {
+                        ti.flashMessage({class: 'danger', text: 'An error occurred while processing the action.'})
+                    }
+                },
+            }).catch(() => {
+            }).finally(() => {
+                this.setButtonsDisabled(modalEl, false)
+            })
+        }
+
+        // EVENT HANDLERS
+        // ============================
+
+        onControlClick(event, button) {
+            const modalEl = button.closest('.modal')
+
+            this.setButtonsDisabled(modalEl, true)
+
+            switch (getData(button, 'status-workflow-control')) {
+                case 'accept':
+                    this.processAction(modalEl, 'accept', {})
+                    break
+                case 'delay':
+                    this.processAction(modalEl, 'accept', {
+                        minutes: getData(button, 'delay-minutes'),
+                    })
+                    break
+                case 'reject':
+                    this.processAction(modalEl, 'reject', {
+                        reasonCode: getData(button, 'reason-code'),
+                    })
+                    break
+            }
+        }
     }
 
     StatusWorkflow.DEFAULTS = {
@@ -29,171 +171,5 @@
         locations: undefined,
     }
 
-    StatusWorkflow.prototype.init = function () {
-    }
-
-    StatusWorkflow.prototype.initChannel = function () {
-        if (typeof Broadcast === 'undefined') {
-            console.warn('Broadcast is not defined, ensure Broadcast Events extension is set up correctly.')
-            return
-        }
-
-        this.options.locations.forEach((id) => {
-            Broadcast.channel('igniter.order-placed.'+id)
-                .listen('.cart.order-placed', $.proxy(this.toggleModal, this));
-        });
-    }
-
-    StatusWorkflow.prototype.toggleModal = function (order) {
-        this.workflowQueue[order.id] = order
-
-        if (this.$modalTemplate.length === 0) {
-            console.warn('Order status workflow modal template not found.')
-            return
-        }
-
-        if (this.activeOrder) {
-            // Modal is already open, do not show it again
-            return
-        }
-
-        var modalSelector = this.options.modalSelector.replace('{id}', order.id)
-        if ($(modalSelector).length > 0) {
-            // Modal already exists, dont show it
-            return
-        }
-
-        var modalHtml = this.$modalTemplate.html().replace(/\{\w+\}/g, key => {
-            key = key.slice(1, -1).trim();
-            return order[key] || key;
-        })
-
-        this.$el.after(modalHtml)
-
-        var $modal = $(modalSelector)
-        $modal.on('click', '[data-status-workflow-control]', $.proxy(this.onControlClick, this))
-            .on('hidden.bs.modal', $.proxy(this.onModalHidden, this))
-            .on('shown.bs.modal', $.proxy(this.onModalShown, this));
-
-        $modal.modal({backdrop: 'static', keyboard: false})
-        $modal.modal('show')
-
-        this.activeOrder = order
-        delete this.workflowQueue[order.id]
-    }
-
-    StatusWorkflow.prototype.onModalHidden = function (event) {
-        var $modal = $(event.currentTarget)
-        $modal.remove()
-
-        this.activeOrder = null
-
-        // Trigger next order in the queue if available
-        if (Object.keys(this.workflowQueue).length > 0) {
-            var nextOrderId = Object.keys(this.workflowQueue)[0]
-            this.toggleModal(this.workflowQueue[nextOrderId])
-        }
-    }
-
-    StatusWorkflow.prototype.onModalShown = function (event) {
-
-    }
-
-    StatusWorkflow.prototype.processAction = function ($modalEl, action, data) {
-        if (!this.activeOrder) {
-            console.warn('No active order to process action on.')
-            return
-        }
-
-        if (!this.options.actionUrl) {
-            console.warn('Action URL is not defined in options.')
-            return
-        }
-
-        var actionUrl = this.options.actionUrl
-            .replace('{action}', action)
-            .replace('{id}', this.activeOrder.id);
-
-        $.ajax(actionUrl, {
-            data: data,
-            type: 'POST',
-            success: (data, textStatus, jqXHR) => {
-                $.ti.flashMessage({class: 'success', text: data.message});
-                $modalEl.modal('hide')
-            },
-            error: (jqXHR, textStatus, errorThrown) => {
-                if (jqXHR.responseJSON?.message) {
-                    $.ti.flashMessage({class: 'danger', text: jqXHR.responseJSON?.message});
-                } else if (jqXHR.responseJSON?.X_IGNITER_FLASH_MESSAGES) {
-                    $.each(jqXHR.responseJSON?.X_IGNITER_FLASH_MESSAGES, function (index, message) {
-                        $.ti.flashMessage({class: 'danger', text: message.text});
-                    })
-                } else {
-                    $.ti.flashMessage({class: 'danger', text: 'An error occurred while processing the action.'});
-                }
-            }
-        }).always(() => {
-            $modalEl.find('.modal-footer button').prop('disabled', false);
-        })
-    }
-
-    StatusWorkflow.prototype.onControlClick = function (event) {
-        var $button = $(event.currentTarget),
-            $modal = $button.closest('.modal');
-
-        $modal.find('.modal-footer button').prop('disabled', true);
-
-        switch ($button.data('status-workflow-control')) {
-            case 'accept':
-                this.processAction($modal, 'accept', {})
-                break;
-            case 'delay':
-                this.processAction($modal, 'accept', {
-                    minutes: $button.data('delay-minutes')
-                })
-                break;
-            case 'reject':
-                this.processAction($modal, 'reject', {
-                    reasonCode: $button.data('reason-code')
-                })
-                break;
-        }
-    }
-
-    // FIELD STATUSWORKFLOW PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.statusWorkflow
-
-    $.fn.statusWorkflow = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.statusWorkflow')
-            var options = $.extend({}, StatusWorkflow.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.statusWorkflow', (data = new StatusWorkflow(this, options)))
-            if (typeof option == 'string') result = data[option].apply(data, args)
-            if (typeof result != 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.statusWorkflow.Constructor = StatusWorkflow
-
-    // FIELD STATUSWORKFLOW NO CONFLICT
-    // =================
-
-    $.fn.statusWorkflow.noConflict = function () {
-        $.fn.statusWorkflow = old
-        return this
-    }
-
-    // FIELD STATUSWORKFLOW DATA-API
-    // ===============
-
-    $(document).render(function () {
-        $('[data-control="status-workflow"]', document).statusWorkflow()
-    });
-
-}(window.jQuery);
+    ti.widget('statusWorkflow', StatusWorkflow, {selector: '[data-control="status-workflow"]'})
+})();
