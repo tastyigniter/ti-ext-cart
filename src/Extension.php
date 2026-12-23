@@ -139,6 +139,12 @@ class Extension extends BaseExtension
         $this->bindOrderStatusEvent();
         $this->registerBroadcastChannels();
 
+        // ti-ext-broadcast v5 rebuilds the broadcaster when its settings change, without the channels
+        // registered at boot, which may also have been before broadcasting was configured.
+        Event::listen('igniter.broadcast.registerChannels', function(): void {
+            $this->registerBroadcastChannels();
+        });
+
         LocationModel::implement(LocationAction::class);
 
         Customers::extendFormFields(new AddsCustomerOrdersTabFields);

@@ -418,3 +418,15 @@ it('authorizes the order placed channel only when broadcasting is configured', f
 
     (new ReflectionMethod(Extension::class, 'registerBroadcastChannels'))->invoke(new Extension(app()));
 })->with(['configured' => [true], 'not configured' => [false]]);
+
+it('registers the order placed channel again when the broadcaster is rebuilt', function(): void {
+    // Broadcasting is configured, or its settings change, after the application booted.
+    BroadcastSettings::set(['provider' => 'pusher', 'app_id' => 'id', 'key' => 'key', 'secret' => 'secret']);
+    config(['broadcasting.default' => 'null']);
+    Broadcast::forgetDrivers();
+    expect(Broadcast::driver()->getChannels())->not->toHaveKey(OrderPlacedChannel::NAME);
+
+    event('igniter.broadcast.registerChannels');
+
+    expect(Broadcast::driver()->getChannels())->toHaveKey(OrderPlacedChannel::NAME);
+});
