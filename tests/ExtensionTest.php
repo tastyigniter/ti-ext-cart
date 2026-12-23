@@ -9,6 +9,7 @@ use Igniter\Admin\DashboardWidgets\Statistics;
 use Igniter\Admin\Http\Controllers\Dashboard;
 use Igniter\Admin\Models\StatusHistory;
 use Igniter\Admin\Widgets\Form;
+use Igniter\Broadcast\Models\Settings as BroadcastSettings;
 use Igniter\Cart\AutomationRules\Conditions\OrderAttribute;
 use Igniter\Cart\AutomationRules\Conditions\OrderStatusAttribute;
 use Igniter\Cart\AutomationRules\Events\NewOrderStatus;
@@ -17,6 +18,7 @@ use Igniter\Cart\AutomationRules\Events\OrderPlaced;
 use Igniter\Cart\CartConditions\PaymentFee;
 use Igniter\Cart\CartConditions\Tax;
 use Igniter\Cart\CartConditions\Tip;
+use Igniter\Cart\Classes\OrderPlacedChannel;
 use Igniter\Cart\Events\BroadcastOrderPlacedEvent;
 use Igniter\Cart\Extension;
 use Igniter\Cart\Facades\Cart;
@@ -45,9 +47,11 @@ use Igniter\User\Models\AssignableLog;
 use Igniter\User\Models\Customer;
 use Illuminate\Console\Scheduling\CallbackEvent;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Mockery;
+use ReflectionMethod;
 
 it('registers cart conditions correctly', function(): void {
     $extension = new Extension(app());
@@ -337,6 +341,7 @@ it('adds cart middleware to frontend routes', function(): void {
 
 it('adds inject status workflow middleware to admin routes', function(): void {
     Igniter::shouldReceive('runningInAdmin')->andReturnTrue();
+    Igniter::shouldReceive('hasDatabase')->andReturnFalse();
     $extension = new Extension(app());
     $extension->boot();
 
@@ -403,3 +408,15 @@ it('adds orders tab to customer edit form', function(): void {
 
     expect($fields['orders']->tab)->toBe('lang:igniter.cart::default.text_tab_orders');
 });
+
+it('authorizes the order placed channel only when broadcasting is configured', function(bool $configured): void {
+    BroadcastSettings::set($configured ? [
+        'provider' => 'pusher', 'app_id' => 'id', 'key' => 'key', 'secret' => 'secret',
+    ] : ['provider' => 'pusher', 'app_id' => '', 'key' => '', 'secret' => '']);
+
+    Broadcast::shouldReceive('channel')
+        ->times($configured ? 1 : 0)
+        ->with(OrderPlacedChannel::NAME, OrderPlacedChannel::class, ['guards' => ['igniter-admin']]);
+
+    (new ReflectionMethod(Extension::class, 'registerBroadcastChannels'))->invoke(new Extension(app()));
+})->with(['configured' => [true], 'not configured' => [false]]);

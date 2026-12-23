@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Igniter\Cart;
 
+use Igniter\Broadcast\Models\Settings as BroadcastSettings;
 use Igniter\Cart\AutomationRules\Conditions\OrderAttribute;
 use Igniter\Cart\AutomationRules\Conditions\OrderStatusAttribute;
 use Igniter\Cart\AutomationRules\Events\NewOrderStatus;
@@ -17,6 +18,7 @@ use Igniter\Cart\Classes\CartConditionManager;
 use Igniter\Cart\Classes\CartManager;
 use Igniter\Cart\Classes\CheckoutForm;
 use Igniter\Cart\Classes\OrderManager;
+use Igniter\Cart\Classes\OrderPlacedChannel;
 use Igniter\Cart\Events\BroadcastOrderPlacedEvent;
 use Igniter\Cart\FormWidgets\RecipeEditor;
 use Igniter\Cart\FormWidgets\StockEditor;
@@ -66,6 +68,7 @@ use Igniter\User\Http\Controllers\Customers;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Foundation\AliasLoader;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Event;
 use Override;
 
@@ -132,6 +135,7 @@ class Extension extends BaseExtension
         $this->bindCartEvents();
         $this->bindCheckoutEvents();
         $this->bindOrderStatusEvent();
+        $this->registerBroadcastChannels();
 
         LocationModel::implement(LocationAction::class);
 
@@ -375,6 +379,15 @@ class Extension extends BaseExtension
         return [
             'admin.order.paymentProcessed' => BroadcastOrderPlacedEvent::class,
         ];
+    }
+
+    protected function registerBroadcastChannels(): void
+    {
+        if (!class_exists(BroadcastSettings::class) || !BroadcastSettings::isConfigured()) {
+            return;
+        }
+
+        Broadcast::channel(OrderPlacedChannel::NAME, OrderPlacedChannel::class, ['guards' => ['igniter-admin']]);
     }
 
     public function registerListActionWidgets(): array

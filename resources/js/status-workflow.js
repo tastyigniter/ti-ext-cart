@@ -8,6 +8,13 @@
 +function ($) {
     "use strict";
 
+    // Order data holds names typed by staff and customers, so escape it before it becomes markup
+    var escapeHtml = function (value) {
+        return String(value).replace(/[&<>"']/g, function (char) {
+            return '&#'+char.charCodeAt(0)+';'
+        })
+    }
+
     // FIELD STATUSWORKFLOW CLASS DEFINITION
     // ============================
 
@@ -33,13 +40,13 @@
     }
 
     StatusWorkflow.prototype.initChannel = function () {
-        if (typeof Broadcast === 'undefined') {
-            console.warn('Broadcast is not defined, ensure Broadcast Events extension is set up correctly.')
+        if (typeof window.Echo === 'undefined') {
+            console.warn('Echo is not defined, ensure Broadcast Events extension is set up correctly.')
             return
         }
 
         this.options.locations.forEach((id) => {
-            Broadcast.channel('igniter.order-placed.'+id)
+            window.Echo.private('igniter.order-placed.'+id)
                 .listen('.cart.order-placed', $.proxy(this.toggleModal, this));
         });
     }
@@ -65,7 +72,11 @@
 
         var modalHtml = this.$modalTemplate.html().replace(/\{\w+\}/g, key => {
             key = key.slice(1, -1).trim();
-            return order[key] || key;
+            if (!order[key]) return key;
+
+            return Array.isArray(order[key])
+                ? order[key].map(escapeHtml).join('<br>')
+                : escapeHtml(order[key]);
         })
 
         this.$el.after(modalHtml)

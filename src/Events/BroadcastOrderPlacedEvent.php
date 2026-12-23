@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Igniter\Cart\Events;
 
 use Igniter\Cart\Models\Order;
-use Illuminate\Broadcasting\Channel;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Queue\SerializesModels;
@@ -19,7 +19,7 @@ class BroadcastOrderPlacedEvent implements ShouldBroadcast
 
     public function broadcastOn(): array
     {
-        return [new Channel('igniter.order-placed.'.$this->order->location_id)];
+        return [new PrivateChannel('igniter.order-placed.'.$this->order->location_id)];
     }
 
     public function broadcastAs(): string
@@ -34,7 +34,7 @@ class BroadcastOrderPlacedEvent implements ShouldBroadcast
             'type' => $this->order->order_type_name,
             'dateTime' => day_elapsed($this->order->order_date_time),
             'locationName' => $this->order->location ? $this->order->location->location_name : '',
-            'items' => $this->order->menus->map(fn($item): string => $item->quantity.' x '.$item->name)->join('<br>'),
+            'items' => $this->order->menus->map(fn($item): string => $item->quantity.' x '.$item->name)->values()->all(),
             'total' => $this->order->getOrderTotals()
                 ->filter(fn($total): bool => $total->code == 'total')
                 ->map(fn($total): string => currency_format($total->value))
