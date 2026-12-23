@@ -16,7 +16,7 @@
         class="btn btn-light {{ $previewMode ? 'disabled' : '' }}"
         data-toggle="record-editor"
         data-handler="{{ $this->getEventHandler('onLoadRecord') }}"
-        title="@lang('igniter.cart::default.ingredients.button_manage_ingredients')"
+        title="{{ __('igniter.cart::default.ingredients.button_manage_ingredients') }}"
         @if($previewMode) disabled @endif
     ><i class="fa fa-pencil"></i></button>
 </div>

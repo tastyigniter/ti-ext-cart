@@ -14,8 +14,8 @@
             class="btn btn-sm btn-outline-secondary border-0 p-0 px-1"
             data-request="onClearOutOfStock"
             data-request-data="recordId: '{{ $recordId }}'"
-            data-request-confirm="@lang('igniter.cart::default.stocks.alert_confirm_clear_oos')"
-            title="@lang('igniter.cart::default.stocks.button_reset_stock')"
+            data-request-confirm="{{ __('igniter.cart::default.stocks.alert_confirm_clear_oos') }}"
+            title="{{ __('igniter.cart::default.stocks.button_reset_stock') }}"
         ><i class="fa fa-times"></i></button>
     </div>
 @elseif($isOutOfStock)
@@ -59,13 +59,13 @@
                 role="button"
                 data-request="onMarkOutOfStock"
                 data-request-data="recordId: '{{ $recordId }}', outOfStockType: 'closing'"
-                data-request-confirm="@lang('igniter.cart::default.stocks.alert_confirm_oos_closing')"
+                data-request-confirm="{{ __('igniter.cart::default.stocks.alert_confirm_oos_closing') }}"
             >@lang('igniter.cart::default.stocks.text_oos_option_closing')</a>
             <a class="dropdown-item"
                 role="button"
                 data-request="onMarkOutOfStock"
                 data-request-data="recordId: '{{ $recordId }}', outOfStockType: 'indefinitely'"
-                data-request-confirm="@lang('igniter.cart::default.stocks.alert_confirm_oos_indefinitely')"
+                data-request-confirm="{{ __('igniter.cart::default.stocks.alert_confirm_oos_indefinitely') }}"
             >@lang('igniter.cart::default.stocks.text_oos_option_indefinitely')</a>
             <div class="dropdown-divider"></div>
             <a class="dropdown-item js-stock-oos-custom"

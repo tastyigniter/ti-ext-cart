@@ -6,6 +6,8 @@ namespace Igniter\Cart\Tests\Http\Middleware;
 
 use Igniter\Cart\Http\Controllers\Menus;
 use Igniter\Cart\Http\Middleware\InjectStatusWorkflow;
+use Igniter\User\Models\User;
+use Igniter\User\Models\UserRole;
 use Illuminate\Support\Facades\Route;
 
 it('injects status workflow modal into response when conditions are met', function(): void {
@@ -42,6 +44,18 @@ it('does not inject status workflow modal outside the admin area', function(): v
         ->get('/storefront-test', [Menus::class, 'index']);
 
     $response = actingAsSuperUser()->get('/storefront-test');
+
+    $response->assertOk();
+
+    expect($response->getContent())->not->toContain('data-control="status-workflow"');
+});
+
+it('does not inject status workflow modal for staff without the orders permission', function(): void {
+    Route::middleware(['web', InjectStatusWorkflow::class])
+        ->get('/admin/test', [Menus::class, 'index']);
+
+    $role = UserRole::factory()->create(['permissions' => ['Admin.Menus' => 1]]);
+    $response = $this->actingAs(User::factory()->for($role, 'role')->create(), 'igniter-admin')->get('/admin/test');
 
     $response->assertOk();
 
