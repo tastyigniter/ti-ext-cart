@@ -75,7 +75,7 @@ class MenuOptionValue extends Model
         return static::dropdown('name');
     }
 
-    public function getAllergensOptions()
+    public function getAllergensOptions(): mixed
     {
         return $this->getIngredientsOptions();
     }
