@@ -16,7 +16,7 @@
         "ordering"
     ],
     "require": {
-        "tastyigniter/core": "5.x-dev as 5.0",
+        "tastyigniter/core": "dev-fix/octane-boot-state as 5.x-dev",
         "tastyigniter/ti-ext-automation": "5.x-dev as 5.0",
         "tastyigniter/ti-ext-coupons": "5.x-dev as 5.0",
         "tastyigniter/ti-ext-local": "5.x-dev as 5.0",

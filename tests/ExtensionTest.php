@@ -333,22 +333,20 @@ it('sends order update after status is updated', function(): void {
     Mail::assertQueued(AnonymousTemplateMailable::class, fn($mail): bool => $mail->getTemplateCode() === 'igniter.cart::mail.order_update');
 });
 
-it('adds cart middleware to frontend routes', function(): void {
-    $middlewareGroups = Route::getMiddlewareGroups();
-    expect($middlewareGroups)->toHaveKey('igniter')
-        ->and($middlewareGroups['igniter'])->toContain(CartMiddleware::class);
-});
-
-it('adds inject status workflow middleware to admin routes', function(): void {
-    Igniter::shouldReceive('runningInAdmin')->andReturnTrue();
+it('adds cart and status workflow middleware whether or not booted in admin', function(bool $inAdmin): void {
+    Igniter::shouldReceive('runningInAdmin')->andReturn($inAdmin);
     Igniter::shouldReceive('hasDatabase')->andReturnFalse();
     $extension = new Extension(app());
     $extension->boot();
 
     $middlewareGroups = Route::getMiddlewareGroups();
     expect($middlewareGroups)->toHaveKey('igniter')
+        ->and($middlewareGroups['igniter'])->toContain(CartMiddleware::class)
         ->and($middlewareGroups['igniter'])->toContain(InjectStatusWorkflow::class);
-});
+})->with([
+    'booted in admin' => [true],
+    'booted outside admin' => [false],
+]);
 
 it('returns registered dashboard charts', function(): void {
     $charts = new class(resolve(Dashboard::class)) extends Charts
@@ -420,3 +418,15 @@ it('authorizes the order placed channel only when broadcasting is configured', f
 
     (new ReflectionMethod(Extension::class, 'registerBroadcastChannels'))->invoke(new Extension(app()));
 })->with(['configured' => [true], 'not configured' => [false]]);
+
+it('registers the order placed channel again when the broadcaster is rebuilt', function(): void {
+    // Broadcasting is configured, or its settings change, after the application booted.
+    BroadcastSettings::set(['provider' => 'pusher', 'app_id' => 'id', 'key' => 'key', 'secret' => 'secret']);
+    config(['broadcasting.default' => 'null']);
+    Broadcast::forgetDrivers();
+    expect(Broadcast::driver()->getChannels())->not->toHaveKey(OrderPlacedChannel::NAME);
+
+    event('igniter.broadcast.registerChannels');
+
+    expect(Broadcast::driver()->getChannels())->toHaveKey(OrderPlacedChannel::NAME);
+});

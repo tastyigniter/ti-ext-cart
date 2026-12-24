@@ -59,7 +59,6 @@ use Igniter\Cart\Models\StockHistory;
 use Igniter\Cart\Notifications\OrderCreatedNotification;
 use Igniter\Cart\OrderTypes\Collection;
 use Igniter\Cart\OrderTypes\Delivery;
-use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Local\Models\Location as LocationModel;
 use Igniter\System\Classes\BaseExtension;
 use Igniter\System\Models\Settings;
@@ -105,8 +104,6 @@ class Extension extends BaseExtension
 
     public array $singletons = [
         CartConditionManager::class,
-        CartManager::class,
-        OrderManager::class,
     ];
 
     protected $subscribe = [
@@ -117,6 +114,11 @@ class Extension extends BaseExtension
     public function register(): void
     {
         parent::register();
+
+        // Scoped, not singletons: they capture the customer, cart and location of the request
+        // they are made in, so under Laravel Octane each request needs its own (see TI-07).
+        $this->app->scoped(CartManager::class);
+        $this->app->scoped(OrderManager::class);
 
         $this->mergeConfigFrom(__DIR__.'/../config/cart.php', 'igniter-cart');
 
@@ -136,6 +138,12 @@ class Extension extends BaseExtension
         $this->bindCheckoutEvents();
         $this->bindOrderStatusEvent();
         $this->registerBroadcastChannels();
+
+        // ti-ext-broadcast v5 rebuilds the broadcaster when its settings change, without the channels
+        // registered at boot, which may also have been before broadcasting was configured.
+        Event::listen('igniter.broadcast.registerChannels', function(): void {
+            $this->registerBroadcastChannels();
+        });
 
         LocationModel::implement(LocationAction::class);
 
@@ -496,11 +504,8 @@ class Extension extends BaseExtension
 
     protected function registerCart(): void
     {
-        $this->app->singleton('cart', function(Application $app): Cart {
-            $this->app['config']->set('igniter-cart.model', Models\Cart::class);
-            $this->app['config']->set('igniter-cart.abandonedCart', CartSettings::get('abandoned_cart'));
-            $this->app['config']->set('igniter-cart.destroyOnLogout', CartSettings::get('destroy_on_logout'));
-
+        // Scoped: the cart belongs to the request's session (see TI-07).
+        $this->app->scoped('cart', function(Application $app): Cart {
             $this->app['events']->dispatch('cart.beforeRegister', [$this]);
 
             $instance = new Cart($app['session'], $app['events']);
@@ -536,11 +541,10 @@ class Extension extends BaseExtension
 
     protected function registerMiddlewares(): void
     {
-        if (Igniter::runningInAdmin()) {
-            $this->app['router']->pushMiddlewareToGroup('igniter', InjectStatusWorkflow::class);
-        } else {
-            $this->app['router']->pushMiddlewareToGroup('igniter', CartMiddleware::class);
-        }
+        // Both are always added and each checks the request it handles: long-running
+        // workers boot once, without knowing whether later requests are for the admin area.
+        $this->app['router']->pushMiddlewareToGroup('igniter', InjectStatusWorkflow::class);
+        $this->app['router']->pushMiddlewareToGroup('igniter', CartMiddleware::class);
     }
 
     public function registerOnboardingSteps(): array

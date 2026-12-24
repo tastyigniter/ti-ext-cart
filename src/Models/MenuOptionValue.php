@@ -11,6 +11,7 @@ use Igniter\Flame\Database\Factories\HasFactory;
 use Igniter\Flame\Database\Model;
 use Igniter\Flame\Database\Traits\Sortable;
 use Igniter\Flame\Database\Traits\Validation;
+use Igniter\Flame\Support\RequestCache;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Collection;
@@ -47,8 +48,6 @@ class MenuOptionValue extends Model
     }
     use Validation;
 
-    protected static $ingredientOptionsCache;
-
     public $relation = [
         'belongsTo' => [
             'option' => [MenuOption::class],
@@ -76,18 +75,15 @@ class MenuOptionValue extends Model
         return static::dropdown('name');
     }
 
-    public function getAllergensOptions()
+    public function getAllergensOptions(): mixed
     {
         return $this->getIngredientsOptions();
     }
 
-    public function getIngredientsOptions()
+    public function getIngredientsOptions(): mixed
     {
-        if (self::$ingredientOptionsCache) {
-            return self::$ingredientOptionsCache;
-        }
-
-        return self::$ingredientOptionsCache = Ingredient::dropdown('name')->all();
+        // Once per request, not per worker: ingredients added later would never show under Octane.
+        return RequestCache::instance()->remember('igniter.cart.ingredientOptions', fn(): array => Ingredient::dropdown('name')->all());
     }
 
     public function getStockableName()

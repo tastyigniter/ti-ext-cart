@@ -39,6 +39,17 @@ it('does not inject status workflow modal when conditions are not met', function
     expect($response->getContent())->not->toContain('data-control="order-workflow"');
 });
 
+it('does not inject status workflow modal outside the admin area', function(): void {
+    Route::middleware(['web', InjectStatusWorkflow::class])
+        ->get('/storefront-test', [Menus::class, 'index']);
+
+    $response = actingAsSuperUser()->get('/storefront-test');
+
+    $response->assertOk();
+
+    expect($response->getContent())->not->toContain('data-control="status-workflow"');
+});
+
 it('does not inject status workflow modal for staff without the orders permission', function(): void {
     Route::middleware(['web', InjectStatusWorkflow::class])
         ->get('/admin/test', [Menus::class, 'index']);
