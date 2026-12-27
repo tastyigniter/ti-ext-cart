@@ -13,7 +13,7 @@ class OrderObserver
         $order->forceFill([
             'hash' => $order->generateHash(),
             'ip_address' => request()->getClientIp(),
-            'user_agent' => request()->userAgent(),
+            'user_agent' => request()->userAgent() ?? '',
         ]);
     }
 
