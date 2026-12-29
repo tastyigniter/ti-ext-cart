@@ -17,7 +17,8 @@ class MenuOptionValueFactory extends Factory
     {
         return [
             'option_id' => fake()->randomNumber(8),
-            'name' => fake()->word,
+            // The model needs at least 2 characters, and a single word can be just "a".
+            'name' => fake()->words(2, true),
             'price' => fake()->randomFloat(2, 10, 100),
         ];
     }

@@ -36,8 +36,16 @@ it('handles missing user agent gracefully', function(): void {
     $this->order->shouldReceive('forceFill')->with([
         'hash' => 'test-hash',
         'ip_address' => '127.0.0.1',
-        'user_agent' => null,
+        'user_agent' => '',
     ])->once();
 
     $this->observer->creating($this->order);
+});
+
+it('saves an order when the user agent is missing', function(): void {
+    request()->headers->remove('User-Agent');
+
+    $order = Order::factory()->create();
+
+    expect($order->fresh()->user_agent)->toBe('');
 });

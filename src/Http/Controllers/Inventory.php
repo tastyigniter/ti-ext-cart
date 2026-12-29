@@ -149,8 +149,8 @@ class Inventory extends AdminController
 
         try {
             $untilDate = Carbon::parse($until);
-        } catch (Exception) {
-            throw new ApplicationException(lang('igniter.cart::default.stocks.alert_invalid_oos_date'));
+        } catch (Exception $e) {
+            throw new ApplicationException(lang('igniter.cart::default.stocks.alert_invalid_oos_date'), previous: $e);
         }
 
         throw_unless($untilDate->isFuture(), new ApplicationException(
