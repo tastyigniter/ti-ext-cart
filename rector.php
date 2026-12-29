@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Rector\CodingStyle\Rector\Catch_\CatchExceptionNameMatchingTypeRector;
 use Rector\Config\RectorConfig;
 use Rector\TypeDeclaration\Rector\ClassMethod\ReturnTypeFromStrictNewArrayRector;
 use RectorLaravel\Rector\Class_\AddExtendsAnnotationToModelFactoriesRector;
@@ -23,7 +22,6 @@ return RectorConfig::configure()
         AddExtendsAnnotationToModelFactoriesRector::class,
         ScopeNamedClassMethodToScopeAttributedClassMethodRector::class,
         MigrateToSimplifiedAttributeRector::class,
-        CatchExceptionNameMatchingTypeRector::class,
         ReturnTypeFromStrictNewArrayRector::class,
     ])
     ->withPhpSets(php83: true)
