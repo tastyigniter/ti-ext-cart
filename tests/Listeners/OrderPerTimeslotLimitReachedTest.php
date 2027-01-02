@@ -17,6 +17,7 @@ use Igniter\Local\Classes\WorkingSchedule;
 use Igniter\Local\Facades\Location as LocationFacade;
 use Igniter\Local\Models\Location;
 use Illuminate\Database\Eloquent\Factories\Sequence;
+use Illuminate\Http\Request;
 
 beforeEach(function(): void {
     OrderPerTimeslotLimitReached::clearInternalCache();
@@ -437,4 +438,66 @@ it('puts a refused quantity change back to the quantity before it', function(): 
         ->toThrow(ApplicationException::class, lang('igniter.cart::default.checkout.alert_maximum_category_reached'))
         ->and($cart->count())->toBe(2)
         ->and($cart->get($cartItem->rowId)->qty)->toBe(2);
+});
+
+/** A location that takes one delivery order per 15 minute timeslot. */
+function locationTakingOneOrderPerSlot(): Location
+{
+    $location = Location::factory()->create();
+    $location->settings()->create([
+        'item' => Location::DELIVERY,
+        'data' => ['time_interval' => '15'],
+    ]);
+    $location->settings()->create([
+        'item' => 'checkout',
+        'data' => ['limit_orders' => 1, 'limit_orders_count' => 1],
+    ]);
+
+    return $location;
+}
+
+function placeDeliveryOrderAtNoon(Location $location): void
+{
+    Order::factory()->create([
+        'location_id' => $location->getKey(),
+        'status_id' => setting('default_order_status'),
+        'order_date' => '2023-01-02',
+        'order_time' => '12:00:00',
+        'order_type' => Location::DELIVERY,
+    ]);
+}
+
+it("does not count one location's orders against another location's timeslot", function(): void {
+    $busyLocation = locationTakingOneOrderPerSlot();
+    $quietLocation = locationTakingOneOrderPerSlot();
+    placeDeliveryOrderAtNoon($busyLocation);
+
+    $workingSchedule = new WorkingSchedule('UTC', [1, 1]);
+    $workingSchedule->setType(Location::DELIVERY);
+    $timeslot = new DateTimeImmutable('2023-01-02 12:00:00');
+    $listener = new OrderPerTimeslotLimitReached;
+
+    LocationFacade::setCurrent($busyLocation);
+    expect($listener->validateTimeslot($workingSchedule, $timeslot))->toBeFalse();
+
+    LocationFacade::setCurrent($quietLocation);
+    expect($listener->validateTimeslot($workingSchedule, $timeslot))->toBeNull();
+});
+
+it('counts orders placed since an earlier request', function(): void {
+    $location = locationTakingOneOrderPerSlot();
+    LocationFacade::setCurrent($location);
+
+    $workingSchedule = new WorkingSchedule('UTC', [1, 1]);
+    $workingSchedule->setType(Location::DELIVERY);
+    $timeslot = new DateTimeImmutable('2023-01-02 12:00:00');
+    $listener = new OrderPerTimeslotLimitReached;
+
+    expect($listener->validateTimeslot($workingSchedule, $timeslot))->toBeNull();
+
+    // A later request in the same long-running worker, after another customer took the slot
+    placeDeliveryOrderAtNoon($location);
+    app()->instance('request', Request::create('/checkout'));
+
+    expect($listener->validateTimeslot($workingSchedule, $timeslot))->toBeFalse();
 });

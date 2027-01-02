@@ -11,6 +11,7 @@ use Igniter\Cart\Concerns\ActsAsItemable;
 use Igniter\Cart\Contracts\Buyable;
 use Igniter\Cart\Exceptions\InvalidRowIDException;
 use Igniter\Cart\Exceptions\UnknownModelException;
+use Igniter\Cart\Models\CartSettings;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Session\SessionManager;
 use Illuminate\Support\Collection;
@@ -620,7 +621,7 @@ class Cart
 
     public function keepSession(Closure $callback)
     {
-        if (config('igniter-cart.destroyOnLogout')) {
+        if (CartSettings::get('destroy_on_logout')) {
             return $callback();
         }
 
