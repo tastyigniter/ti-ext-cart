@@ -19,6 +19,10 @@ it('broadcasts on a private channel for the order location', function(): void {
         ->and($channels[0]->name)->toBe('private-igniter.order-placed.'.$order->location_id);
 });
 
+it('broadcasts under the name the admin listens for', function(): void {
+    expect((new BroadcastOrderPlacedEvent(new Order))->broadcastAs())->toBe('cart.order-placed');
+});
+
 it('broadcasts item names as a list, without markup', function(): void {
     $order = Order::factory()->create();
     $order->setRelation('menus', $order->newCollection([
