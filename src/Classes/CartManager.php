@@ -74,8 +74,8 @@ class CartManager
     {
         try {
             return $this->cart->get($rowId);
-        } catch (InvalidRowIDException) {
-            throw new ApplicationException(lang('igniter.cart::default.alert_no_menu_item_found'));
+        } catch (InvalidRowIDException $e) {
+            throw new ApplicationException(lang('igniter.cart::default.alert_no_menu_item_found'), previous: $e);
         }
     }
 
